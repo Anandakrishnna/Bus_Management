@@ -1,0 +1,25 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Dependencies & builds
+node_modules
+dist
+dist-ssr
+*.local
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Editor & test artifacts
+.vscode/*
+!.vscode/extensions.json
+.idea
+playwright-report
+test-results
+blob-report
+.DS_Store
+Thumbs.db

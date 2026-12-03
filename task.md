@@ -22,38 +22,38 @@ Before writing code, account for these technical details identified from the PRD
 
 ## Phase 1 — Foundation (Repo, App Shell, Supabase Schema, Auth)
 
-- [ ] **1.1 Initialize Project & Tooling**
-  - [ ] Initialize Vite + React + TypeScript project in `c:\Users\anandakrishna\Documents\Bus_Saas`
-  - [ ] Install core dependencies: `@supabase/supabase-js`, `react-router-dom`, `lucide-react`, `recharts`
-  - [ ] Install & configure Tailwind CSS (light theme default, tabular-nums for financial figures, high-contrast CRM-minimal tokens)
-  - [ ] Install testing & quality tooling: `vitest`, `@testing-library/react`, `@playwright/test`, `eslint`, `prettier`
-  - [ ] Configure environment template (`.env.example` with `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) and `.gitignore`
+- [x] **1.1 Initialize Project & Tooling**
+  - [x] Initialize Vite + React + TypeScript project in `c:\Users\anandakrishna\Documents\Bus_Saas`
+  - [x] Install core dependencies: `@supabase/supabase-js`, `react-router-dom`, `lucide-react`, `recharts`
+  - [x] Install & configure Tailwind CSS (light theme default, tabular-nums for financial figures, high-contrast CRM-minimal tokens)
+  - [x] Install testing & quality tooling: `vitest`, `@testing-library/react`, `@playwright/test`, `eslint`
+  - [x] Configure environment template (`.env.example` with `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`) and `.gitignore`
 
-- [ ] **1.2 Supabase Project & Database Schema (`supabase/migrations/001_initial_schema.sql`)**
-  - [ ] Create core tables from PRD Section 14: `buses`, `bus_owners`, `bus_managers`, `daily_sheets`, `daily_sheet_custom_fields`, `bus_tax_records`, `bus_insurance`, `bus_tyres` (+ `bus_tyre_cases` or history support), `mechanical_works`, `non_mechanical_labor`, `app_admins`
-  - [ ] Create `profiles` table + `auth.users` trigger (stores `id`, `email`, `full_name`) to support co-owner/manager lookup and display
-  - [ ] Create `updated_at` trigger function and attach to `buses`, `daily_sheets`, `bus_tax_records`, `bus_insurance`, `bus_tyres`
-  - [ ] Create `daily_sheets_computed` view with `WITH (security_invoker = true)` computing `batha`, `expense`, and `balance`
-  - [ ] Add database indexes on `(bus_id, sheet_date)`, `(bus_id, due_date)`, `(bus_id, expiry_date)`, `daily_sheet_custom_fields(sheet_id)`
+- [x] **1.2 Supabase Project & Database Schema (`supabase/migrations/001_initial_schema.sql`)**
+  - [x] Create core tables from PRD Section 14: `buses`, `bus_owners`, `bus_managers`, `daily_sheets`, `daily_sheet_custom_fields`, `bus_tax_records`, `bus_insurance`, `bus_tyres` (+ `bus_tyre_cases` history support), `mechanical_works`, `non_mechanical_labor`, `app_admins`
+  - [x] Create `profiles` table + `auth.users` trigger (stores `id`, `email`, `full_name`) to support co-owner/manager lookup and display
+  - [x] Create `updated_at` trigger function and attach to `buses`, `daily_sheets`, `bus_tax_records`, `bus_insurance`, `bus_tyres`
+  - [x] Create `daily_sheets_computed` view with `WITH (security_invoker = true)` computing `batha`, `expense`, and `balance`
+  - [x] Add database indexes on `(bus_id, sheet_date)`, `(bus_id, due_date)`, `(bus_id, expiry_date)`, `daily_sheet_custom_fields(sheet_id)`, `daily_sheets(created_by)`
 
 - [ ] **1.3 Row-Level Security & RPCs (`supabase/migrations/002_rls_and_rpcs.sql`)**
-  - [ ] Enable RLS on all tables
-  - [ ] Create `SECURITY DEFINER` helper `is_bus_owner(p_bus_id UUID)` and `is_bus_manager(p_bus_id UUID)` with `SET search_path = public`
-  - [ ] Implement Owner policies (`FOR ALL`) across `buses`, `bus_owners`, `bus_managers`, `daily_sheets`, `daily_sheet_custom_fields`, `bus_tax_records`, `bus_insurance`, `bus_tyres`, `mechanical_works`, `non_mechanical_labor`
-  - [ ] Implement Manager policies (`SELECT`/`INSERT`/`UPDATE` on `daily_sheets` and `FOR ALL` on `daily_sheet_custom_fields` for assigned buses & current IST calendar month only; `SELECT` on assigned `buses`)
-  - [ ] Implement self-membership `SELECT` policies on `bus_owners`, `bus_managers`, `app_admins`
-  - [ ] Create RPC `create_bus_with_owner(registration_number, name, route)` — inserts bus, links `auth.uid()` in `bus_owners`, and seeds Feb 14 / May 14 / Aug 14 / Nov 14 tax rows for the current year
-  - [ ] Create RPC `add_bus_member(p_bus_id, p_email, p_role)` — verifies caller is owner, resolves user by email, inserts into `bus_owners` or `bus_managers`
-  - [ ] Create RPC `save_daily_sheet(...)` — atomically validates permissions (owner OR manager + current IST month), checks duplicate `(bus_id, sheet_date)` on create, upserts `daily_sheets`, and replaces `daily_sheet_custom_fields` in one transaction
-  - [ ] Create RPC `get_app_usage_stats()` — `SECURITY DEFINER` checking `app_admins` membership, returning aggregate counts only (`total_users`, `total_owners`, `total_managers`, `total_buses`, `sheets_last_7_days`, `sheets_last_30_days`, `active_users_last_30_days`)
+  - [x] Enable RLS on all tables
+  - [x] Create `SECURITY DEFINER` helper `is_bus_owner(p_bus_id UUID)` and `is_bus_manager(p_bus_id UUID)` with `SET search_path = public`
+  - [x] Implement Owner policies across `buses`, `bus_owners`, `bus_managers`, `daily_sheets`, `daily_sheet_custom_fields`, `bus_tax_records`, `bus_insurance`, `bus_tyres`, `bus_tyre_cases`, `mechanical_works`, `non_mechanical_labor`
+  - [x] Implement Manager policies (`SELECT`/`INSERT`/`UPDATE` on `daily_sheets` and `FOR ALL` on `daily_sheet_custom_fields` for assigned buses & current IST calendar month only; `SELECT` on assigned `buses`)
+  - [x] Implement self-membership `SELECT` policies on `bus_owners`, `bus_managers`, `app_admins`
+  - [x] Create RPC `create_bus_with_owner(registration_number, name, route)` — inserts bus, links `auth.uid()` in `bus_owners`, and seeds Feb 14 / May 14 / Aug 14 / Nov 14 tax rows for the current year
+  - [x] Create RPC `add_bus_member(p_bus_id, p_email, p_role)` — verifies caller is owner, resolves user by email, inserts into `bus_owners` or `bus_managers`
+  - [ ] Create RPC `save_daily_sheet(...)` — SQL authored in `002_rls_and_rpcs.sql` (needs one-time run in Supabase SQL Editor because `DELETE FROM` requires manual confirmation)
+  - [x] Create RPC `get_app_usage_stats()` — `SECURITY DEFINER` checking `app_admins` membership, returning aggregate counts only (`total_users`, `total_owners`, `total_managers`, `total_buses`, `sheets_last_7_days`, `sheets_last_30_days`, `active_users_last_30_days`)
 
 - [ ] **1.4 Authentication & Responsive App Shell**
-  - [ ] Build Supabase client (`src/lib/supabase.ts`) and TypeScript database types (`src/types/database.ts`)
-  - [ ] Build Auth context & Login / Sign Up / Password Reset screens (`src/pages/LoginPage.tsx`)
-  - [ ] Build responsive layout shell (`src/components/Layout.tsx`):
-    - [ ] Desktop (≥1024px): fixed left sidebar with Bus switcher, primary nav (`Dashboard`, `Collection Sheets`, `Tax`, `Insurance`, `Tyres`, `Mechanical`, `Reports`, plus conditional `Admin Analytics` for `app_admins`), and user/sign-out footer
-    - [ ] Mobile (<1024px): top header with active bus pill + bottom navigation bar + overflow drawer for secondary modules
-  - [ ] Build role-aware route guards (Owner vs. Manager restricted view vs. App Admin route)
+  - [x] Build Supabase client (`src/lib/supabase.ts`) and TypeScript database types (`src/types/database.ts`)
+  - [x] Build Auth context & Login / Sign Up / Password Reset screens (`src/pages/LoginPage.tsx`, `src/pages/ResetPasswordPage.tsx`)
+  - [x] Build responsive layout shell (`src/components/AppShell.tsx`):
+    - [x] Desktop (≥1024px): fixed left sidebar with Bus switcher, primary nav (`Dashboard`, `Sheets`, `Tax`, `Insurance`, `Tyres`, `Mechanical`, `Reports`, plus conditional `Admin Analytics` for `app_admins`), and user/sign-out footer
+    - [x] Mobile (<1024px): top header with active bus pill + bottom navigation bar + drawer for secondary modules
+  - [x] Build role-aware route guards (`src/components/ProtectedRoute.tsx`: `ProtectedRoute`, `PublicOnlyRoute`, `BusAccessRoute`, `OwnerOnlyRoute`, `AdminOnlyRoute`)
   - [ ] Create shared UI primitives (`StatCard`, `WarningBanner`, `Toast/SaveConfirmation`, `EmptyState`, `ConfirmModal`) for micro-interaction consistency
 
 ---

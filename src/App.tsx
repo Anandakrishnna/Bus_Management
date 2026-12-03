@@ -1,0 +1,131 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AuthProvider } from './contexts/AuthContext'
+import {
+  AdminOnlyRoute,
+  BusAccessRoute,
+  OwnerOnlyRoute,
+  ProtectedRoute,
+  PublicOnlyRoute,
+} from './components/ProtectedRoute'
+import { AppShell } from './components/AppShell'
+import { LoginPage } from './pages/LoginPage'
+import { ResetPasswordPage } from './pages/ResetPasswordPage'
+import { BusGridPage } from './pages/BusGridPage'
+import { BusWorkspacePage } from './pages/BusWorkspacePage'
+import { AdminAnalyticsPage } from './pages/AdminAnalyticsPage'
+
+function AppRoutes() {
+  return (
+    <Routes>
+      {/* Public-only auth entry */}
+      <Route element={<PublicOnlyRoute />}>
+        <Route path="/login" element={<LoginPage />} />
+      </Route>
+
+      {/* Password recovery callback */}
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+      {/* Authenticated routes */}
+      <Route element={<ProtectedRoute />}>
+        <Route
+          path="/"
+          element={
+            <AppShell>
+              <BusGridPage />
+            </AppShell>
+          }
+        />
+
+        {/* Bus-scoped routes (Owner or Manager) */}
+        <Route path="/buses/:busId" element={<BusAccessRoute />}>
+          {/* Collection Sheets: Owners + Managers (RLS restricts managers to current month) */}
+          <Route
+            path="sheets"
+            element={
+              <AppShell>
+                <BusWorkspacePage section="sheets" />
+              </AppShell>
+            }
+          />
+
+          {/* Owner-only modules */}
+          <Route element={<OwnerOnlyRoute />}>
+            <Route
+              index
+              element={
+                <AppShell>
+                  <BusWorkspacePage section="dashboard" />
+                </AppShell>
+              }
+            />
+            <Route
+              path="tax"
+              element={
+                <AppShell>
+                  <BusWorkspacePage section="tax" />
+                </AppShell>
+              }
+            />
+            <Route
+              path="insurance"
+              element={
+                <AppShell>
+                  <BusWorkspacePage section="insurance" />
+                </AppShell>
+              }
+            />
+            <Route
+              path="tyres"
+              element={
+                <AppShell>
+                  <BusWorkspacePage section="tyres" />
+                </AppShell>
+              }
+            />
+            <Route
+              path="mechanical"
+              element={
+                <AppShell>
+                  <BusWorkspacePage section="mechanical" />
+                </AppShell>
+              }
+            />
+            <Route
+              path="reports"
+              element={
+                <AppShell>
+                  <BusWorkspacePage section="reports" />
+                </AppShell>
+              }
+            />
+          </Route>
+        </Route>
+
+        {/* Platform operator analytics (whitelisted app_admins only) */}
+        <Route element={<AdminOnlyRoute />}>
+          <Route
+            path="/admin"
+            element={
+              <AppShell>
+                <AdminAnalyticsPage />
+              </AppShell>
+            }
+          />
+        </Route>
+      </Route>
+
+      {/* Fallback */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
+  )
+}
