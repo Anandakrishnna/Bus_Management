@@ -1,19 +1,34 @@
-import { useState, type FormEvent } from 'react'
-import { Bus as BusIcon } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Bus as BusIcon, MailCheck } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { isSupabaseConfigured } from '../lib/supabase'
 
-type AuthMode = 'signin' | 'signup' | 'forgot'
+type AuthMode = 'signin' | 'signup' | 'verify-otp' | 'forgot'
 
 export function LoginPage() {
-  const { signIn, signUp, sendPasswordReset } = useAuth()
+  const { signIn, signUp, verifySignUpOtp, resendSignUpOtp, sendPasswordReset } = useAuth()
   const [mode, setMode] = useState<AuthMode>('signin')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [otpCode, setOtpCode] = useState('')
+  const [resendCooldown, setResendCooldown] = useState(0)
   const [submitting, setSubmitting] = useState(false)
+  const [resending, setResending] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [infoMsg, setInfoMsg] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return
+    const timer = window.setTimeout(() => setResendCooldown((c) => c - 1), 1000)
+    return () => window.clearTimeout(timer)
+  }, [resendCooldown])
+
+  const switchMode = (nextMode: AuthMode) => {
+    setErrorMsg(null)
+    setInfoMsg(null)
+    setMode(nextMode)
+  }
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -26,6 +41,10 @@ export function LoginPage() {
         const { error } = await signIn(email, password)
         if (error) setErrorMsg(error)
       } else if (mode === 'signup') {
+        if (!fullName.trim()) {
+          setErrorMsg('Please enter your full name.')
+          return
+        }
         if (password.length < 6) {
           setErrorMsg('Password must be at least 6 characters.')
           return
@@ -34,10 +53,20 @@ export function LoginPage() {
         if (error) {
           setErrorMsg(error)
         } else if (needsEmailConfirmation) {
-          setInfoMsg(
-            'Account created! Check your email inbox and click the confirmation link before signing in.'
-          )
-          setMode('signin')
+          setOtpCode('')
+          setResendCooldown(30)
+          setInfoMsg(`We sent a verification OTP to ${email.trim()}. Enter the code below.`)
+          setMode('verify-otp')
+        }
+      } else if (mode === 'verify-otp') {
+        const cleanedOtp = otpCode.replace(/\s+/g, '')
+        if (cleanedOtp.length < 6) {
+          setErrorMsg('Please enter the 6-digit OTP sent to your email.')
+          return
+        }
+        const { error } = await verifySignUpOtp(email, cleanedOtp)
+        if (error) {
+          setErrorMsg(error)
         }
       } else {
         const { error } = await sendPasswordReset(email)
@@ -49,6 +78,24 @@ export function LoginPage() {
       }
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const handleResendOtp = async () => {
+    if (resendCooldown > 0 || resending) return
+    setErrorMsg(null)
+    setInfoMsg(null)
+    setResending(true)
+    try {
+      const { error } = await resendSignUpOtp(email)
+      if (error) {
+        setErrorMsg(error)
+      } else {
+        setResendCooldown(30)
+        setInfoMsg(`A new OTP was sent to ${email.trim()}.`)
+      }
+    } finally {
+      setResending(false)
     }
   }
 
@@ -69,11 +116,14 @@ export function LoginPage() {
           <h2 className="text-base font-semibold text-slate-900 mb-1">
             {mode === 'signin' && 'Sign in to your account'}
             {mode === 'signup' && 'Create an owner or manager account'}
+            {mode === 'verify-otp' && 'Verify your email OTP'}
             {mode === 'forgot' && 'Reset your password'}
           </h2>
           <p className="text-xs text-slate-500 mb-5">
             {mode === 'signin' && 'Same live account across phone and laptop.'}
-            {mode === 'signup' && 'Register first so bus owners can attach your account.'}
+            {mode === 'signup' && 'Enter your name, email, and password to receive an email OTP.'}
+            {mode === 'verify-otp' &&
+              `Enter the 6-digit code sent to ${email.trim() || 'your email'} to activate your account.`}
             {mode === 'forgot' && 'We will email you a password recovery link.'}
           </p>
 
@@ -96,9 +146,10 @@ export function LoginPage() {
           {infoMsg && (
             <div
               role="status"
-              className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800"
+              className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 flex items-start gap-2"
             >
-              {infoMsg}
+              <MailCheck className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{infoMsg}</span>
             </div>
           )}
 
@@ -111,6 +162,7 @@ export function LoginPage() {
                 <input
                   id="full-name"
                   type="text"
+                  required
                   autoComplete="name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
@@ -120,23 +172,25 @@ export function LoginPage() {
               </div>
             )}
 
-            <div>
-              <label htmlFor="email" className="block text-xs font-medium text-slate-700 mb-1">
-                Email address
-              </label>
-              <input
-                id="email"
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="owner@example.com"
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
-              />
-            </div>
+            {mode !== 'verify-otp' && (
+              <div>
+                <label htmlFor="email" className="block text-xs font-medium text-slate-700 mb-1">
+                  Email address
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="owner@example.com"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+                />
+              </div>
+            )}
 
-            {mode !== 'forgot' && (
+            {(mode === 'signin' || mode === 'signup') && (
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label htmlFor="password" className="block text-xs font-medium text-slate-700">
@@ -145,11 +199,7 @@ export function LoginPage() {
                   {mode === 'signin' && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setErrorMsg(null)
-                        setInfoMsg(null)
-                        setMode('forgot')
-                      }}
+                      onClick={() => switchMode('forgot')}
                       className="text-xs text-slate-600 hover:text-slate-900 underline cursor-pointer"
                     >
                       Forgot password?
@@ -169,6 +219,26 @@ export function LoginPage() {
               </div>
             )}
 
+            {mode === 'verify-otp' && (
+              <div>
+                <label htmlFor="otp-code" className="block text-xs font-medium text-slate-700 mb-1">
+                  Email OTP code
+                </label>
+                <input
+                  id="otp-code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  required
+                  maxLength={8}
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
+                  placeholder="6-digit OTP"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2.5 text-center text-lg font-semibold tracking-[0.3em] text-slate-900 tabular-nums placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+                />
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={submitting || !isSupabaseConfigured}
@@ -179,10 +249,36 @@ export function LoginPage() {
                 : mode === 'signin'
                   ? 'Sign in'
                   : mode === 'signup'
-                    ? 'Create account'
-                    : 'Send reset link'}
+                    ? 'Register & send OTP'
+                    : mode === 'verify-otp'
+                      ? 'Verify OTP & activate account'
+                      : 'Send reset link'}
             </button>
           </form>
+
+          {mode === 'verify-otp' && (
+            <div className="mt-4 flex items-center justify-between text-xs">
+              <button
+                type="button"
+                onClick={handleResendOtp}
+                disabled={resendCooldown > 0 || resending}
+                className="font-medium text-slate-900 underline disabled:opacity-50 disabled:no-underline cursor-pointer"
+              >
+                {resending
+                  ? 'Sending…'
+                  : resendCooldown > 0
+                    ? `Resend OTP in ${resendCooldown}s`
+                    : 'Resend OTP'}
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode('signup')}
+                className="text-slate-600 hover:text-slate-900 underline cursor-pointer"
+              >
+                Edit email
+              </button>
+            </div>
+          )}
 
           <div className="mt-5 pt-4 border-t border-slate-200 text-center text-xs text-slate-600">
             {mode === 'signin' ? (
@@ -190,11 +286,7 @@ export function LoginPage() {
                 New to Manager?{' '}
                 <button
                   type="button"
-                  onClick={() => {
-                    setErrorMsg(null)
-                    setInfoMsg(null)
-                    setMode('signup')
-                  }}
+                  onClick={() => switchMode('signup')}
                   className="font-medium text-slate-900 underline cursor-pointer"
                 >
                   Create an account
@@ -205,11 +297,7 @@ export function LoginPage() {
                 Already have an account?{' '}
                 <button
                   type="button"
-                  onClick={() => {
-                    setErrorMsg(null)
-                    setInfoMsg(null)
-                    setMode('signin')
-                  }}
+                  onClick={() => switchMode('signin')}
                   className="font-medium text-slate-900 underline cursor-pointer"
                 >
                   Sign in

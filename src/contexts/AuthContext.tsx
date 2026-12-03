@@ -25,6 +25,8 @@ interface AuthContextValue {
     password: string,
     fullName?: string
   ) => Promise<{ error: string | null; needsEmailConfirmation: boolean }>
+  verifySignUpOtp: (email: string, token: string) => Promise<{ error: string | null }>
+  resendSignUpOtp: (email: string) => Promise<{ error: string | null }>
   sendPasswordReset: (email: string) => Promise<{ error: string | null }>
   updatePassword: (newPassword: string) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
@@ -149,8 +151,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) {
       return { error: error.message, needsEmailConfirmation: false }
     }
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      return {
+        error: 'An account with this email already exists. Please sign in instead.',
+        needsEmailConfirmation: false,
+      }
+    }
     const needsEmailConfirmation = Boolean(data.user && !data.session)
     return { error: null, needsEmailConfirmation }
+  }, [])
+
+  const verifySignUpOtp = useCallback(async (email: string, token: string) => {
+    const { error } = await supabase.auth.verifyOtp({
+      email: email.trim(),
+      token: token.trim(),
+      type: 'signup',
+    })
+    return { error: error ? error.message : null }
+  }, [])
+
+  const resendSignUpOtp = useCallback(async (email: string) => {
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: email.trim(),
+      options: {
+        emailRedirectTo: `${window.location.origin}/`,
+      },
+    })
+    return { error: error ? error.message : null }
   }, [])
 
   const sendPasswordReset = useCallback(async (email: string) => {
@@ -198,6 +226,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: Boolean(claimsSub && user),
       signIn,
       signUp,
+      verifySignUpOtp,
+      resendSignUpOtp,
       sendPasswordReset,
       updatePassword,
       signOut,
@@ -213,6 +243,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin,
       signIn,
       signUp,
+      verifySignUpOtp,
+      resendSignUpOtp,
       sendPasswordReset,
       updatePassword,
       signOut,
