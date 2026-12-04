@@ -1,0 +1,774 @@
+import { expect, test, type Page } from '@playwright/test'
+
+interface MockDb {
+  users: Record<string, { id: string; email: string; full_name: string }>
+  buses: Array<{
+    id: string
+    registration_number: string
+    name: string | null
+    route: string | null
+    created_at: string
+    updated_at: string
+  }>
+  bus_owners: Array<{ bus_id: string; owner_id: string; created_at: string }>
+  bus_managers: Array<{ bus_id: string; manager_id: string; created_at: string }>
+  daily_sheets: Array<Record<string, unknown>>
+  daily_sheet_custom_fields: Array<{
+    id: string
+    sheet_id: string
+    label: string
+    amount: number
+    created_at: string
+  }>
+  bus_tax_records: Array<{
+    id: string
+    bus_id: string
+    due_date: string
+    amount: number | null
+    status: 'pending' | 'paid'
+    paid_date: string | null
+    notes: string | null
+    created_at: string
+    updated_at: string
+  }>
+  bus_insurance: Array<{
+    id: string
+    bus_id: string
+    policy_number: string | null
+    provider: string | null
+    start_date: string | null
+    expiry_date: string
+    premium_amount: number | null
+    created_at: string
+    updated_at: string
+  }>
+  bus_tyres: Array<{
+    id: string
+    bus_id: string
+    position_label: string
+    purchase_date: string | null
+    serial_number: string | null
+    case_number: number
+    notes: string | null
+    created_at: string
+    updated_at: string
+  }>
+  bus_tyre_cases: Array<{
+    id: string
+    tyre_id: string
+    bus_id: string
+    case_number: number
+    event_date: string
+    serial_number: string | null
+    notes: string | null
+    created_at: string
+  }>
+  mechanical_works: Array<Record<string, unknown>>
+  non_mechanical_labor: Array<Record<string, unknown>>
+  app_admins: Array<{ user_id: string; created_at: string }>
+}
+
+function getTodayIST(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
+}
+
+function getPriorMonthDate(): string {
+  const d = new Date()
+  d.setUTCDate(1)
+  d.setUTCMonth(d.getUTCMonth() - 1)
+  d.setUTCDate(15)
+  return d.toISOString().slice(0, 10)
+}
+
+function daysFromToday(offsetDays: number): string {
+  const [y, m, d] = getTodayIST().split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + offsetDays)).toISOString().slice(0, 10)
+}
+
+function makeHs256Jwt(userId: string, email: string): string {
+  const b64 = (obj: unknown) =>
+    Buffer.from(JSON.stringify(obj)).toString('base64url')
+  const header = b64({ alg: 'HS256', typ: 'JWT' })
+  const payload = b64({
+    sub: userId,
+    email,
+    role: 'authenticated',
+    aud: 'authenticated',
+    exp: 9999999999,
+  })
+  return `${header}.${payload}.${b64('mocksignature')}`
+}
+
+function createInitialDb(): MockDb {
+  const today = getTodayIST()
+  const priorDate = getPriorMonthDate()
+  return {
+    users: {
+      'owner-1': { id: 'owner-1', email: 'owner1@example.com', full_name: 'Owner One' },
+      'owner-2': { id: 'owner-2', email: 'owner2@example.com', full_name: 'Owner Two' },
+      'mgr-1': { id: 'mgr-1', email: 'manager@example.com', full_name: 'Manager One' },
+      'admin-1': { id: 'admin-1', email: 'admin@example.com', full_name: 'App Admin' },
+    },
+    buses: [
+      {
+        id: 'bus-1',
+        registration_number: 'KL07AB1234',
+        name: 'Sreedevi',
+        route: 'Kochi - Thrissur',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      },
+      {
+        id: 'bus-2',
+        registration_number: 'KL08CD5678',
+        name: 'Kaveri',
+        route: 'Thrissur - Palakkad',
+        created_at: '2026-01-02T00:00:00Z',
+        updated_at: '2026-01-02T00:00:00Z',
+      },
+      {
+        id: 'bus-3',
+        registration_number: 'KL09EF9012',
+        name: 'Malabar',
+        route: 'Kozhikode - Kannur',
+        created_at: '2026-01-03T00:00:00Z',
+        updated_at: '2026-01-03T00:00:00Z',
+      },
+    ],
+    bus_owners: [
+      { bus_id: 'bus-1', owner_id: 'owner-1', created_at: '2026-01-01T00:00:00Z' },
+      { bus_id: 'bus-1', owner_id: 'owner-2', created_at: '2026-01-01T00:00:00Z' },
+      { bus_id: 'bus-2', owner_id: 'owner-1', created_at: '2026-01-02T00:00:00Z' },
+      { bus_id: 'bus-3', owner_id: 'owner-1', created_at: '2026-01-03T00:00:00Z' },
+    ],
+    bus_managers: [
+      { bus_id: 'bus-1', manager_id: 'mgr-1', created_at: '2026-01-05T00:00:00Z' },
+    ],
+    daily_sheets: [
+      {
+        id: 'sheet-old-1',
+        bus_id: 'bus-1',
+        sheet_date: priorDate,
+        driver_name: 'Suresh',
+        conductor_name: 'Manoj',
+        cleaner_name: 'Babu',
+        driver_wage: 1200,
+        conductor_wage: 1000,
+        cleaner_wage: 600,
+        diesel: 4000,
+        oil_grease: 0,
+        tyre: 0,
+        spare_parts: 0,
+        workshop: 0,
+        stand_fee: 55,
+        washing: 100,
+        others_amount: 0,
+        others_note: null,
+        collection: 11000,
+        created_by: 'owner-1',
+        created_at: '2026-02-10T00:00:00Z',
+        updated_at: '2026-02-10T00:00:00Z',
+      },
+    ],
+    daily_sheet_custom_fields: [],
+    bus_tax_records: [
+      {
+        id: 'tax-1',
+        bus_id: 'bus-1',
+        due_date: '2026-05-14',
+        amount: null,
+        status: 'pending',
+        paid_date: null,
+        notes: null,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      },
+    ],
+    bus_insurance: [
+      {
+        id: 'ins-1',
+        bus_id: 'bus-1',
+        policy_number: 'POL-2026-100',
+        provider: 'New India Assurance',
+        start_date: '2025-12-01',
+        expiry_date: daysFromToday(12),
+        premium_amount: 38000,
+        created_at: '2025-12-01T00:00:00Z',
+        updated_at: '2025-12-01T00:00:00Z',
+      },
+    ],
+    bus_tyres: [
+      {
+        id: 'tyre-1',
+        bus_id: 'bus-1',
+        position_label: 'Front Left',
+        purchase_date: '2026-01-15',
+        serial_number: 'MRF-1001',
+        case_number: 1,
+        notes: 'Original fitment',
+        created_at: '2026-01-15T00:00:00Z',
+        updated_at: '2026-01-15T00:00:00Z',
+      },
+    ],
+    bus_tyre_cases: [
+      {
+        id: 'case-1',
+        tyre_id: 'tyre-1',
+        bus_id: 'bus-1',
+        case_number: 1,
+        event_date: '2026-01-15',
+        serial_number: 'MRF-1001',
+        notes: 'Original fitment',
+        created_at: '2026-01-15T00:00:00Z',
+      },
+    ],
+    mechanical_works: [],
+    non_mechanical_labor: [],
+    app_admins: [{ user_id: 'admin-1', created_at: '2026-01-01T00:00:00Z' }],
+  }
+  void today
+}
+
+function parseFilterVal(raw: string | null): { op: string; val: string } | null {
+  if (!raw) return null
+  const idx = raw.indexOf('.')
+  if (idx === -1) return null
+  return { op: raw.slice(0, idx), val: raw.slice(idx + 1) }
+}
+
+function applyPostgrestFilters(
+  rows: Array<Record<string, unknown>>,
+  params: URLSearchParams
+): Array<Record<string, unknown>> {
+  let out = [...rows]
+  for (const [key, raw] of params.entries()) {
+    if (['select', 'order', 'limit', 'on_conflict'].includes(key)) continue
+    const f = parseFilterVal(raw)
+    if (!f) continue
+    if (f.op === 'eq') {
+      out = out.filter((r) => String(r[key] ?? '') === f.val)
+    } else if (f.op === 'gte') {
+      out = out.filter((r) => String(r[key] ?? '') >= f.val)
+    } else if (f.op === 'lte') {
+      out = out.filter((r) => String(r[key] ?? '') <= f.val)
+    } else if (f.op === 'in') {
+      const vals = f.val.replace(/^\(|\)$/g, '').split(',').filter(Boolean)
+      out = out.filter((r) => vals.includes(String(r[key] ?? '')))
+    }
+  }
+  const orderParam = params.get('order')
+  if (orderParam) {
+    const [col, dir] = orderParam.split('.')
+    out.sort((a, b) => {
+      const av = String(a[col] ?? '')
+      const bv = String(b[col] ?? '')
+      return dir === 'desc' ? bv.localeCompare(av) : av.localeCompare(bv)
+    })
+  }
+  const limitParam = params.get('limit')
+  if (limitParam) {
+    out = out.slice(0, Number(limitParam))
+  }
+  return out
+}
+
+async function attachMockSupabase(page: Page, db: MockDb, activeUserId: string) {
+  page.on('pageerror', (err) => console.log('[PAGE ERROR]', err.message))
+
+  const user = db.users[activeUserId]
+  const jwt = makeHs256Jwt(user.id, user.email)
+  const expiresAt = Math.floor(Date.now() / 1000) + 3600
+  const userPayload = {
+    id: user.id,
+    email: user.email,
+    aud: 'authenticated',
+    role: 'authenticated',
+    user_metadata: { full_name: user.full_name },
+  }
+
+  await page.route('**/auth/v1/.well-known/jwks.json', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ keys: [] }),
+    })
+  })
+
+  await page.route('**/auth/v1/token*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        access_token: jwt,
+        refresh_token: 'mock-refresh',
+        expires_in: 3600,
+        expires_at: expiresAt,
+        token_type: 'bearer',
+        user: userPayload,
+      }),
+    })
+  })
+
+  await page.route('**/auth/v1/user', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(userPayload),
+    })
+  })
+
+  await page.route('**/realtime/v1/**', async (route) => {
+    await route.abort()
+  })
+
+  await page.route('**/rest/v1/rpc/**', async (route) => {
+    const url = new URL(route.request().url())
+    const rpcName = url.pathname.split('/rest/v1/rpc/')[1]
+    const body = (route.request().postDataJSON() ?? {}) as Record<string, unknown>
+
+    if (rpcName === 'create_bus_with_owner') {
+      const id = `bus-${db.buses.length + 1}`
+      const bus = {
+        id,
+        registration_number: String(body.p_registration_number).trim().toUpperCase(),
+        name: (body.p_name as string | null) ?? null,
+        route: (body.p_route as string | null) ?? null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }
+      db.buses.push(bus)
+      db.bus_owners.push({ bus_id: id, owner_id: activeUserId, created_at: bus.created_at })
+      const yr = Number(getTodayIST().slice(0, 4))
+      for (const dt of [`${yr}-02-14`, `${yr}-05-14`, `${yr}-08-14`, `${yr}-11-14`]) {
+        db.bus_tax_records.push({
+          id: `tax-${db.bus_tax_records.length + 1}`,
+          bus_id: id,
+          due_date: dt,
+          amount: null,
+          status: 'pending',
+          paid_date: null,
+          notes: null,
+          created_at: bus.created_at,
+          updated_at: bus.created_at,
+        })
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bus) })
+      return
+    }
+
+    if (rpcName === 'save_daily_sheet') {
+      const busId = String(body.p_bus_id)
+      const sheetDate = String(body.p_sheet_date)
+      const sheetId = body.p_sheet_id ? String(body.p_sheet_id) : null
+      let savedId = sheetId
+      if (!sheetId) {
+        const dup = db.daily_sheets.find(
+          (s) => s.bus_id === busId && s.sheet_date === sheetDate
+        )
+        if (dup) {
+          await route.fulfill({
+            status: 400,
+            contentType: 'application/json',
+            body: JSON.stringify({ message: `DUPLICATE_SHEET_DATE:${dup.id}` }),
+          })
+          return
+        }
+        savedId = `sheet-${db.daily_sheets.length + 1}`
+        db.daily_sheets.push({
+          id: savedId,
+          bus_id: busId,
+          sheet_date: sheetDate,
+          driver_name: body.p_driver_name ?? null,
+          conductor_name: body.p_conductor_name ?? null,
+          cleaner_name: body.p_cleaner_name ?? null,
+          driver_wage: Number(body.p_driver_wage ?? 0),
+          conductor_wage: Number(body.p_conductor_wage ?? 0),
+          cleaner_wage: Number(body.p_cleaner_wage ?? 0),
+          diesel: Number(body.p_diesel ?? 0),
+          oil_grease: Number(body.p_oil_grease ?? 0),
+          tyre: Number(body.p_tyre ?? 0),
+          spare_parts: Number(body.p_spare_parts ?? 0),
+          workshop: Number(body.p_workshop ?? 0),
+          stand_fee: Number(body.p_stand_fee ?? 55),
+          washing: Number(body.p_washing ?? 0),
+          others_amount: Number(body.p_others_amount ?? 0),
+          others_note: body.p_others_note ?? null,
+          collection: Number(body.p_collection ?? 0),
+          created_by: activeUserId,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+      } else {
+        const existing = db.daily_sheets.find((s) => s.id === sheetId)
+        if (existing) {
+          Object.assign(existing, {
+            sheet_date: sheetDate,
+            driver_name: body.p_driver_name ?? null,
+            conductor_name: body.p_conductor_name ?? null,
+            cleaner_name: body.p_cleaner_name ?? null,
+            driver_wage: Number(body.p_driver_wage ?? 0),
+            conductor_wage: Number(body.p_conductor_wage ?? 0),
+            cleaner_wage: Number(body.p_cleaner_wage ?? 0),
+            diesel: Number(body.p_diesel ?? 0),
+            oil_grease: Number(body.p_oil_grease ?? 0),
+            tyre: Number(body.p_tyre ?? 0),
+            spare_parts: Number(body.p_spare_parts ?? 0),
+            workshop: Number(body.p_workshop ?? 0),
+            stand_fee: Number(body.p_stand_fee ?? 55),
+            washing: Number(body.p_washing ?? 0),
+            others_amount: Number(body.p_others_amount ?? 0),
+            others_note: body.p_others_note ?? null,
+            collection: Number(body.p_collection ?? 0),
+          })
+        }
+        db.daily_sheet_custom_fields = db.daily_sheet_custom_fields.filter(
+          (c) => c.sheet_id !== sheetId
+        )
+      }
+
+      const cfs = (body.p_custom_fields as Array<{ label: string; amount: number }>) ?? []
+      for (const cf of cfs) {
+        db.daily_sheet_custom_fields.push({
+          id: `cf-${db.daily_sheet_custom_fields.length + 1}`,
+          sheet_id: savedId!,
+          label: cf.label,
+          amount: Number(cf.amount),
+          created_at: new Date().toISOString(),
+        })
+      }
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(savedId),
+      })
+      return
+    }
+
+    if (rpcName === 'get_app_usage_stats') {
+      const isAdmin = db.app_admins.some((a) => a.user_id === activeUserId)
+      if (!isAdmin) {
+        await route.fulfill({
+          status: 403,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'not authorized' }),
+        })
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          {
+            total_users: Object.keys(db.users).length,
+            total_owners: new Set(db.bus_owners.map((o) => o.owner_id)).size,
+            total_managers: new Set(db.bus_managers.map((m) => m.manager_id)).size,
+            total_buses: db.buses.length,
+            sheets_last_7_days: db.daily_sheets.length,
+            sheets_last_30_days: db.daily_sheets.length,
+            active_users_last_30_days: 2,
+          },
+        ]),
+      })
+      return
+    }
+
+    await route.fulfill({ status: 404, body: '{}' })
+  })
+
+  await page.route('**/rest/v1/*', async (route) => {
+    const req = route.request()
+    const url = new URL(req.url())
+    const table = url.pathname.split('/rest/v1/')[1]
+    const method = req.method()
+    const accept = req.headers()['accept'] ?? ''
+    const isSingle = accept.includes('vnd.pgrst.object+json')
+
+    const ownedIds = new Set(
+      db.bus_owners.filter((o) => o.owner_id === activeUserId).map((o) => o.bus_id)
+    )
+    const managedIds = new Set(
+      db.bus_managers.filter((m) => m.manager_id === activeUserId).map((m) => m.bus_id)
+    )
+    const currMonth = getTodayIST().slice(0, 7)
+
+    const computeSheetRow = (s: Record<string, unknown>) => {
+      const batha =
+        Number(s.driver_wage ?? 0) +
+        Number(s.conductor_wage ?? 0) +
+        Number(s.cleaner_wage ?? 0)
+      const customTotal = db.daily_sheet_custom_fields
+        .filter((cf) => cf.sheet_id === s.id)
+        .reduce((sum, cf) => sum + Number(cf.amount), 0)
+      const expense =
+        batha +
+        Number(s.diesel ?? 0) +
+        Number(s.oil_grease ?? 0) +
+        Number(s.tyre ?? 0) +
+        Number(s.spare_parts ?? 0) +
+        Number(s.workshop ?? 0) +
+        Number(s.stand_fee ?? 55) +
+        Number(s.washing ?? 0) +
+        Number(s.others_amount ?? 0) +
+        customTotal
+      const balance = Number(s.collection ?? 0) - expense
+      return { ...s, batha, expense, balance }
+    }
+
+    if (method === 'GET') {
+      let source: Array<Record<string, unknown>> = []
+      if (table === 'buses') {
+        source = db.buses.filter((b) => ownedIds.has(b.id) || managedIds.has(b.id))
+      } else if (table === 'bus_owners') {
+        source = db.bus_owners.filter((o) => o.owner_id === activeUserId || ownedIds.has(o.bus_id))
+      } else if (table === 'bus_managers') {
+        source = db.bus_managers.filter(
+          (m) => m.manager_id === activeUserId || ownedIds.has(m.bus_id)
+        )
+      } else if (table === 'app_admins') {
+        source = db.app_admins.filter((a) => a.user_id === activeUserId)
+      } else if (table === 'daily_sheets' || table === 'daily_sheets_computed') {
+        source = db.daily_sheets
+          .filter((s) => {
+            const bid = String(s.bus_id)
+            if (ownedIds.has(bid)) return true
+            if (managedIds.has(bid)) return String(s.sheet_date).slice(0, 7) === currMonth
+            return false
+          })
+          .map((s) => (table === 'daily_sheets_computed' ? computeSheetRow(s) : s))
+      } else if (table === 'daily_sheet_custom_fields') {
+        source = db.daily_sheet_custom_fields
+      } else if (table === 'bus_tax_records') {
+        source = db.bus_tax_records.filter((r) => ownedIds.has(r.bus_id))
+      } else if (table === 'bus_insurance') {
+        source = db.bus_insurance.filter((r) => ownedIds.has(r.bus_id))
+      } else if (table === 'bus_tyres') {
+        source = db.bus_tyres.filter((r) => ownedIds.has(r.bus_id))
+      } else if (table === 'bus_tyre_cases') {
+        source = db.bus_tyre_cases.filter((r) => ownedIds.has(r.bus_id))
+      } else if (table === 'mechanical_works') {
+        source = db.mechanical_works.filter((r) => ownedIds.has(String(r.bus_id)))
+      } else if (table === 'non_mechanical_labor') {
+        source = db.non_mechanical_labor.filter((r) => ownedIds.has(String(r.bus_id)))
+      }
+
+      const filtered = applyPostgrestFilters(source, url.searchParams)
+      if (isSingle) {
+        if (filtered.length === 0) {
+          await route.fulfill({
+            status: 406,
+            contentType: 'application/json',
+            body: JSON.stringify({ message: '0 rows' }),
+          })
+          return
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(filtered[0]),
+        })
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(filtered),
+      })
+      return
+    }
+
+    if (method === 'POST') {
+      const payload = req.postDataJSON()
+      const items = (Array.isArray(payload) ? payload : [payload]) as Array<
+        Record<string, unknown>
+      >
+      const created: Array<Record<string, unknown>> = []
+      const arr = db[table as keyof MockDb] as Array<Record<string, unknown>> | undefined
+      if (arr) {
+        for (const item of items) {
+          const rec = {
+            id: `${table}-${arr.length + 1}`,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            ...item,
+          }
+          arr.push(rec)
+          created.push(rec)
+        }
+      }
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify(isSingle ? created[0] : created),
+      })
+      return
+    }
+
+    if (method === 'PATCH') {
+      const patch = req.postDataJSON() as Record<string, unknown>
+      const arr = db[table as keyof MockDb] as Array<Record<string, unknown>> | undefined
+      if (arr) {
+        const targets = applyPostgrestFilters(arr, url.searchParams)
+        for (const t of targets) Object.assign(t, patch)
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+      return
+    }
+
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+  })
+}
+
+async function signInAs(page: Page, db: MockDb, userId: string) {
+  await attachMockSupabase(page, db, userId)
+  await page.goto('/login')
+  await page.getByLabel(/email address/i).fill(db.users[userId].email)
+  await page.getByLabel(/password/i).fill('password123')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.waitForURL((url) => url.pathname !== '/login', { waitUntil: 'commit' })
+}
+
+test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
+  test('AT-1, AT-4, AT-5, AT-6, AT-7, AT-8, AT-9: full owner multi-bus & modules workflow', async ({
+    page,
+  }) => {
+    const db = createInitialDb()
+    await signInAs(page, db, 'owner-1')
+    // AT-1: Owner with 3 buses sees all 3 in Bus Grid
+    await expect(page.getByRole('link', { name: /^KL07AB1234/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /^KL08CD5678/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /^KL09EF9012/ })).toBeVisible()
+
+    // AT-7: Insurance expiring within 30 days surfaces warning badge on bus card & dashboard
+    await expect(page.getByText(/Insurance expires in 12d/i).first()).toBeVisible()
+
+    // Open Bus 1 workspace
+    await page.getByRole('link', { name: /^KL07AB1234/ }).click()
+    await expect(page.getByText(/Insurance expires in 12 days/i).first()).toBeVisible()
+
+    // AT-4: Daily sheet with custom field updates Expense & Balance
+    await page.getByRole('link', { name: /enter today's sheet/i }).click()
+    await expect(page.getByLabel(/^driver$/i)).toHaveValue('Suresh')
+    await page.getByLabel(/driver wage/i).fill('1000')
+    await page.getByLabel(/collection/i).fill('5000')
+    await page.getByRole('button', { name: /add item/i }).click()
+    await page.getByLabel(/extra item 1 label/i).fill('Toll')
+    await page.getByLabel(/extra item 1 amount/i).fill('250')
+    // Batha 1000 + Stand Fee 55 + Toll 250 = 1305 expense; Balance = 3695
+    await expect(page.getByText('₹1,305').first()).toBeVisible()
+    await expect(page.getByText('₹3,695').first()).toBeVisible()
+    await page.getByRole('button', { name: /save sheet/i }).click()
+    await expect(page.getByText(/Saved sheet/i)).toBeVisible()
+
+    // AT-6: Marking tax Paid requires paid_date and updates status
+    await page.getByRole('link', { name: 'Tax', exact: true }).click()
+    await page.getByRole('button', { name: /mark paid/i }).click()
+    await page.getByLabel(/amount/i).fill('15000')
+    await page.getByLabel(/paid date/i).fill('2026-05-12')
+    await page.getByRole('button', { name: /save tax record/i }).click()
+    await expect(page.getByText('₹15,000').first()).toBeVisible()
+
+    // AT-8: Tyre case increment preserves prior case history
+    await page.getByRole('link', { name: 'Tyres', exact: true }).click()
+    await page.getByRole('button', { name: /log new case/i }).click()
+    await page.getByLabel(/^notes/i).fill('Hot retread Kochi')
+    await page.getByRole('button', { name: /save case 2/i }).click()
+    await expect(page.getByText('Case 2', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('Original fitment')).toBeVisible()
+
+    // AT-9: Mechanical work computes part_cost + labor_cost
+    await page.getByRole('link', { name: 'Mechanical', exact: true }).click()
+    await page.getByRole('button', { name: /add mechanical work/i }).first().click()
+    await page.getByLabel(/part name/i).fill('Brake shoe')
+    await page.getByLabel(/part cost/i).fill('3200')
+    await page.getByLabel(/labor cost/i).fill('800')
+    await page.getByRole('button', { name: /save mechanical record/i }).click()
+    await expect(page.getByText('Brake shoe')).toBeVisible()
+    await expect(page.getByText('₹4,000').first()).toBeVisible()
+
+    // AT-5: Newly created bus generates Feb 14 / May 14 / Aug 14 / Nov 14 tax dates
+    await page.getByRole('link', { name: /my buses/i }).click()
+    await page.getByRole('button', { name: /add bus/i }).click()
+    await page.getByLabel(/registration no/i).fill('KL10GH3456')
+    await page.getByRole('button', { name: /save bus/i }).click()
+    await expect(page.getByRole('link', { name: /^KL10GH3456/ })).toBeVisible()
+    await page.getByRole('link', { name: /^KL10GH3456/ }).click()
+    await page.getByRole('link', { name: 'Tax', exact: true }).click()
+    const yr = getTodayIST().slice(0, 4)
+    await expect(page.getByText(`14 Feb ${yr}`)).toBeVisible()
+    await expect(page.getByText(`14 Nov ${yr}`)).toBeVisible()
+  })
+
+  test('AT-2 & AT-3: co-owner sees identical full data; manager restricted to current-month sheets only', async ({
+    browser,
+  }) => {
+    const db = createInitialDb()
+
+    // Co-owner context sees identical bus-1 data
+    const coOwnerCtx = await browser.newContext()
+    const coOwnerPage = await coOwnerCtx.newPage()
+    await signInAs(coOwnerPage, db, 'owner-2')
+    await coOwnerPage.goto('/buses/bus-1/tyres')
+    await expect(coOwnerPage.getByText('Front Left')).toBeVisible()
+    await coOwnerCtx.close()
+
+    // Manager context cannot access tax/insurance/tyres/mechanical or prior months
+    const mgrCtx = await browser.newContext()
+    const mgrPage = await mgrCtx.newPage()
+    await signInAs(mgrPage, db, 'mgr-1')
+    await mgrPage.goto('/buses/bus-1/tax')
+    await expect(mgrPage).toHaveURL(/\/buses\/bus-1\/sheets$/)
+    await expect(mgrPage.getByText(/Manager access: view and enter sheets/i)).toBeVisible()
+    // Prior-month sheet is hidden for manager
+    await expect(mgrPage.getByText('Suresh · Manoj · Babu')).toHaveCount(0)
+    await mgrCtx.close()
+  })
+
+  test('AT-10 & AT-11: admin sees aggregate stats only; phone and laptop contexts stay synced', async ({
+    browser,
+  }) => {
+    const db = createInitialDb()
+
+    // AT-10: non-admin redirected from /admin
+    const nonAdminCtx = await browser.newContext()
+    const nonAdminPage = await nonAdminCtx.newPage()
+    await signInAs(nonAdminPage, db, 'owner-1')
+    await nonAdminPage.goto('/admin')
+    await expect(nonAdminPage).toHaveURL(/\/$/)
+    await nonAdminCtx.close()
+
+    // AT-10: app_admins user sees aggregate counts only
+    const adminCtx = await browser.newContext()
+    const adminPage = await adminCtx.newPage()
+    await signInAs(adminPage, db, 'admin-1')
+    await adminPage.goto('/admin')
+    await expect(adminPage.getByText('Platform Usage Analytics')).toBeVisible()
+    await expect(adminPage.getByText('Total Buses')).toBeVisible()
+    await expect(adminPage.getByText('KL07AB1234')).toHaveCount(0)
+    await adminCtx.close()
+
+    // AT-11: Phone viewport (390x844) + Laptop viewport (1280x800) share live state
+    const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    const laptopCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+    const phonePage = await phoneCtx.newPage()
+    const laptopPage = await laptopCtx.newPage()
+    await signInAs(phonePage, db, 'owner-1')
+    await signInAs(laptopPage, db, 'owner-1')
+
+    await phonePage.goto('/buses/bus-1/sheets/new')
+    await phonePage.getByLabel(/collection/i).fill('9500')
+    await phonePage.getByRole('button', { name: /save sheet/i }).click()
+    await expect(phonePage.getByText(/Saved sheet/i)).toBeVisible()
+
+    await laptopPage.goto('/buses/bus-1/sheets')
+    await expect(laptopPage.getByText('₹9,500').first()).toBeVisible()
+
+    await phoneCtx.close()
+    await laptopCtx.close()
+  })
+})

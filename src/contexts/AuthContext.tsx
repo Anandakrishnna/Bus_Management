@@ -112,11 +112,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadMemberships])
 
   useEffect(() => {
+    let active = true
     void syncAuth()
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event) => {
+      if (!active) return
       if (event === 'SIGNED_OUT') {
         setClaimsSub(null)
         setUser(null)
@@ -125,10 +127,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoading(false)
         return
       }
-      void syncAuth()
+      // Defer auth calls outside onAuthStateChange so GoTrueClient releases its lock first
+      window.setTimeout(() => {
+        if (active) void syncAuth()
+      }, 0)
     })
 
-    return () => subscription.unsubscribe()
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
   }, [syncAuth])
 
   const signIn = useCallback(async (email: string, password: string) => {

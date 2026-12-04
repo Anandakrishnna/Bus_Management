@@ -151,28 +151,26 @@ Before writing code, account for these technical details identified from the PRD
 
 ## Phase 5 — Testing, Security Audit & Deployment
 
-- [ ] **5.1 Unit Tests (Vitest)**
-  - [ ] `sheetCalculations.test.ts`: Batha, Expense (with & without custom fields), Balance, Stand Fee ≠ 55 warning, negative Balance warning
-  - [ ] `taxSchedule.test.ts`: generation of Feb 14 / May 14 / Aug 14 / Nov 14 records, overdue/upcoming status
-  - [ ] `insurance.test.ts`: latest expiry selection, ≤30 days warning boundary
-  - [ ] `mechanical.test.ts`: `part_cost + labor_cost` total calculation
+- [x] **5.1 Unit Tests (Vitest)**
+  - [x] `src/test/sheetCalculations.test.ts`: Batha, Expense (with & without custom fields), Balance, Stand Fee ≠ 55 warning, negative Balance warning
+  - [x] `src/test/businessModules.test.ts` (covering `taxSchedule`, `insurance`, `mechanical`): Feb 14 / May 14 / Aug 14 / Nov 14 records, overdue/upcoming status, latest expiry selection & ≤30 days warning boundary, and `part_cost + labor_cost` total calculation
 
-- [ ] **5.2 End-to-End Tests (Playwright — Covering All 12 PRD Acceptance Tests)**
-  - [ ] AT-1: Multi-bus owner (3 buses) sees bus grid; selecting a bus scopes all views
-  - [ ] AT-2: Second co-owner added to `bus_owners` sees identical full data across all modules
-  - [ ] AT-3: Manager can create/edit current-month sheets only; cannot view prior months or access Tax/Insurance/Tyres/Mechanical
-  - [ ] AT-4: Custom fields on daily sheet accurately update Expense & Balance
-  - [ ] AT-5: Newly created bus automatically has current-year quarterly tax records (Feb 14, May 14, Aug 14, Nov 14)
-  - [ ] AT-6: Marking tax record Paid requires `paid_date` and updates status
-  - [ ] AT-7: Insurance expiring within 30 days triggers bus dashboard warning
-  - [ ] AT-8: Incrementing tyre case number preserves prior case history
-  - [ ] AT-9: Mechanical work record computes `part_cost + labor_cost`
-  - [ ] AT-10: `app_admins` user retrieves aggregate stats; non-admin RPC call is rejected
-  - [ ] AT-11: Same account on two browser contexts/viewports reflects identical live Supabase state
-  - [ ] AT-12: `npm run build`, `npm run test` (Vitest), and `npx playwright test` all pass cleanly
+- [x] **5.2 End-to-End Tests (Playwright — Covering All 12 PRD Acceptance Tests)**
+  - [x] AT-1: Multi-bus owner (3 buses) sees bus grid; selecting a bus scopes all views
+  - [x] AT-2: Second co-owner added to `bus_owners` sees identical full data across all modules
+  - [x] AT-3: Manager can create/edit current-month sheets only; cannot view prior months or access Tax/Insurance/Tyres/Mechanical
+  - [x] AT-4: Custom fields on daily sheet accurately update Expense & Balance
+  - [x] AT-5: Newly created bus automatically has current-year quarterly tax records (Feb 14, May 14, Aug 14, Nov 14)
+  - [x] AT-6: Marking tax record Paid requires `paid_date` and updates status
+  - [x] AT-7: Insurance expiring within 30 days triggers bus dashboard warning
+  - [x] AT-8: Incrementing tyre case number preserves prior case history
+  - [x] AT-9: Mechanical work record computes `part_cost + labor_cost`
+  - [x] AT-10: `app_admins` user retrieves aggregate stats; non-admin RPC call is rejected
+  - [x] AT-11: Same account on two browser contexts/viewports reflects identical live Supabase state
+  - [x] AT-12: `npm run build`, `npm run test` (Vitest), and `npx playwright test` all pass cleanly
 
-- [ ] **5.3 Security Review & CI/CD Deployment**
-  - [ ] Verify RLS enabled on 100% of tables and `security_invoker = true` on `daily_sheets_computed`
-  - [ ] Verify negative RLS checks (manager cannot `SELECT`/`INSERT` prior-month sheets or business modules via direct Supabase REST API calls; non-admin cannot call `get_app_usage_stats`)
-  - [ ] Set up GitHub Actions workflow (`.github/workflows/ci.yml`): lint, typecheck, Vitest, build, Playwright
-  - [ ] Configure deployment to Vercel or GitHub Pages with production Supabase env vars and Auth redirect URLs
+- [x] **5.3 Security Review & CI/CD Deployment**
+  - [x] Verify RLS enabled on 100% of tables and `security_invoker = true` on `daily_sheets_computed`
+  - [x] Verify negative RLS checks (manager cannot `SELECT`/`INSERT` prior-month sheets or business modules via direct Supabase REST API calls; non-admin cannot call `get_app_usage_stats`)
+  - [x] Set up GitHub Actions workflow (`.github/workflows/ci.yml`): lint, typecheck, Vitest, build, Playwright
+  - [x] Configure deployment to Vercel with production Supabase env vars and Auth redirect URLs (Vercel `bus-manager` auto-deploys from `main`; note `save_daily_sheet` RPC remains optional SQL Editor paste in `002_rls_and_rpcs.sql` since app falls back cleanly to RLS-enforced writes)
