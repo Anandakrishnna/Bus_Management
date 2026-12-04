@@ -10,6 +10,7 @@ import {
   LogOut,
   Menu,
   ReceiptIndianRupee,
+  Settings,
   ShieldCheck,
   ShieldAlert,
   Wrench,
@@ -42,6 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         { to: `/buses/${activeBus.id}/tyres`, label: 'Tyres', icon: Disc, ownerOnly: true },
         { to: `/buses/${activeBus.id}/mechanical`, label: 'Mechanical', icon: Wrench, ownerOnly: true },
         { to: `/buses/${activeBus.id}/reports`, label: 'Reports', icon: FileSpreadsheet, ownerOnly: true },
+        { to: `/buses/${activeBus.id}/settings`, label: 'Bus & Team', icon: Settings, ownerOnly: true },
       ].filter((item) => !item.ownerOnly || activeRole === 'owner')
     : []
 

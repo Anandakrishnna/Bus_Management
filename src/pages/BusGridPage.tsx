@@ -1,8 +1,32 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Bus as BusIcon, Plus } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowRight,
+  Bus as BusIcon,
+  Plus,
+  Settings,
+  ShieldAlert,
+} from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
+import { formatDisplayDate, formatINR, getCurrentMonthIST, getMonthDateBounds, getTodayIST } from '../lib/format'
+import { EmptyState, WarningBanner } from '../components/ui'
+
+interface BusCardSummary {
+  monthBalance: number
+  sheetsCount: number
+  taxAlert: { label: string; overdue: boolean } | null
+  insuranceAlert: { label: string; expired: boolean } | null
+}
+
+function daysBetween(fromIso: string, toIso: string): number {
+  const [fy, fm, fd] = fromIso.split('-').map(Number)
+  const [ty, tm, td] = toIso.split('-').map(Number)
+  const fromUtc = Date.UTC(fy, fm - 1, fd)
+  const toUtc = Date.UTC(ty, tm - 1, td)
+  return Math.round((toUtc - fromUtc) / (1000 * 60 * 60 * 24))
+}
 
 export function BusGridPage() {
   const { buses, membershipsLoading, refreshMemberships } = useAuth()
@@ -12,6 +36,108 @@ export function BusGridPage() {
   const [route, setRoute] = useState('')
   const [saving, setSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [summaries, setSummaries] = useState<Record<string, BusCardSummary>>({})
+
+  useEffect(() => {
+    let cancelled = false
+    const ownerBusIds = buses.filter((b) => b.role === 'owner').map((b) => b.id)
+
+    if (ownerBusIds.length === 0) {
+      setSummaries({})
+      return
+    }
+
+    async function loadSummaries() {
+      const today = getTodayIST()
+      const currentMonth = getCurrentMonthIST()
+      const { start, end } = getMonthDateBounds(currentMonth)
+
+      const [sheetsRes, taxRes, insRes] = await Promise.all([
+        supabase
+          .from('daily_sheets_computed')
+          .select('bus_id, balance')
+          .in('bus_id', ownerBusIds)
+          .gte('sheet_date', start)
+          .lte('sheet_date', end),
+        supabase
+          .from('bus_tax_records')
+          .select('bus_id, due_date, status')
+          .in('bus_id', ownerBusIds)
+          .eq('status', 'pending')
+          .order('due_date', { ascending: true }),
+        supabase
+          .from('bus_insurance')
+          .select('bus_id, expiry_date')
+          .in('bus_id', ownerBusIds)
+          .order('expiry_date', { ascending: false }),
+      ])
+
+      if (cancelled) return
+
+      const next: Record<string, BusCardSummary> = {}
+      for (const busId of ownerBusIds) {
+        next[busId] = {
+          monthBalance: 0,
+          sheetsCount: 0,
+          taxAlert: null,
+          insuranceAlert: null,
+        }
+      }
+
+      for (const row of sheetsRes.data ?? []) {
+        const entry = next[row.bus_id as string]
+        if (entry) {
+          entry.monthBalance += Number(row.balance) || 0
+          entry.sheetsCount += 1
+        }
+      }
+
+      // First pending tax due within 30 days or overdue
+      const seenTax = new Set<string>()
+      for (const row of taxRes.data ?? []) {
+        const busId = row.bus_id as string
+        if (seenTax.has(busId)) continue
+        const diff = daysBetween(today, String(row.due_date))
+        if (diff <= 30) {
+          seenTax.add(busId)
+          next[busId].taxAlert = {
+            overdue: diff < 0,
+            label:
+              diff < 0
+                ? `Tax overdue (${formatDisplayDate(String(row.due_date))})`
+                : `Tax due ${formatDisplayDate(String(row.due_date))}`,
+          }
+        }
+      }
+
+      // Latest insurance policy per bus (sorted desc)
+      const seenIns = new Set<string>()
+      for (const row of insRes.data ?? []) {
+        const busId = row.bus_id as string
+        if (seenIns.has(busId)) continue
+        seenIns.add(busId)
+        const diff = daysBetween(today, String(row.expiry_date))
+        if (diff <= 30) {
+          next[busId].insuranceAlert = {
+            expired: diff < 0,
+            label:
+              diff < 0
+                ? `Insurance expired (${formatDisplayDate(String(row.expiry_date))})`
+                : diff === 0
+                  ? 'Insurance expires today'
+                  : `Insurance expires in ${diff}d`,
+          }
+        }
+      }
+
+      setSummaries(next)
+    }
+
+    void loadSummaries()
+    return () => {
+      cancelled = true
+    }
+  }, [buses])
 
   const handleCreateBus = async (e: FormEvent) => {
     e.preventDefault()
@@ -43,7 +169,7 @@ export function BusGridPage() {
         <div>
           <h1 className="text-xl font-semibold text-slate-900 tracking-tight">My Buses</h1>
           <p className="text-sm text-slate-500">
-            Select a bus to open its workspace, or add a new bus.
+            Select a bus to open its workspace, or register a new bus.
           </p>
         </div>
         <button
@@ -62,11 +188,7 @@ export function BusGridPage() {
           className="bg-white border border-slate-200 rounded-lg p-5 space-y-4"
         >
           <h2 className="text-sm font-semibold text-slate-900">Register New Bus</h2>
-          {errorMsg && (
-            <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-              {errorMsg}
-            </div>
-          )}
+          {errorMsg && <WarningBanner tone="error">{errorMsg}</WarningBanner>}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor="bus-reg" className="block text-xs font-medium text-slate-700 mb-1">
@@ -131,48 +253,123 @@ export function BusGridPage() {
       {membershipsLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2, 3].map((n) => (
-            <div key={n} className="h-32 rounded-lg bg-white border border-slate-200 animate-pulse" />
+            <div key={n} className="h-36 rounded-lg bg-white border border-slate-200 animate-pulse" />
           ))}
         </div>
       ) : buses.length === 0 ? (
-        <div className="bg-white border border-dashed border-slate-300 rounded-lg p-10 text-center">
-          <BusIcon className="h-8 w-8 text-slate-400 mx-auto mb-3" />
-          <h2 className="text-sm font-semibold text-slate-900">No buses linked yet</h2>
-          <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-            Add your first bus as an owner, or ask an existing bus owner to attach your email as a
-            co-owner or manager.
-          </p>
-        </div>
+        <EmptyState
+          icon={<BusIcon className="h-8 w-8" />}
+          title="No buses linked yet"
+          description="Add your first bus as an owner, or ask an existing bus owner to attach your registered email as a co-owner or manager."
+          action={
+            <button
+              type="button"
+              onClick={() => setShowCreate(true)}
+              className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add your first bus</span>
+            </button>
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {buses.map((bus) => {
             const targetPath =
               bus.role === 'owner' ? `/buses/${bus.id}` : `/buses/${bus.id}/sheets`
+            const summary = summaries[bus.id]
+
             return (
-              <Link
+              <div
                 key={bus.id}
-                to={targetPath}
-                className="group bg-white border border-slate-200 rounded-lg p-5 hover:border-slate-400 transition-colors flex flex-col justify-between gap-4"
+                className="bg-white border border-slate-200 rounded-lg p-5 hover:border-slate-400 transition-colors flex flex-col justify-between gap-4"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-base font-semibold text-slate-900 tracking-tight">
-                      {bus.registration_number}
-                    </p>
-                    {bus.name && <p className="text-sm text-slate-700 mt-0.5">{bus.name}</p>}
-                    {bus.route && <p className="text-xs text-slate-500 mt-0.5">{bus.route}</p>}
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <Link to={targetPath} className="min-w-0 flex-1">
+                      <p className="text-base font-semibold text-slate-900 tracking-tight truncate">
+                        {bus.registration_number}
+                      </p>
+                      {bus.name && <p className="text-sm text-slate-700 mt-0.5 truncate">{bus.name}</p>}
+                      {bus.route && <p className="text-xs text-slate-500 mt-0.5 truncate">{bus.route}</p>}
+                    </Link>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[11px] font-medium uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                        {bus.role}
+                      </span>
+                      {bus.role === 'owner' && (
+                        <Link
+                          to={`/buses/${bus.id}/settings`}
+                          aria-label={`Settings for ${bus.registration_number}`}
+                          className="p-1 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+                        >
+                          <Settings className="h-4 w-4" />
+                        </Link>
+                      )}
+                    </div>
                   </div>
-                  <span className="text-[11px] font-medium uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                    {bus.role}
-                  </span>
+
+                  {bus.role === 'owner' && summary && (
+                    <div className="rounded-md bg-slate-50 border border-slate-100 px-3 py-2 flex items-center justify-between">
+                      <div>
+                        <p className="text-[11px] text-slate-500">This Month Balance</p>
+                        <p
+                          className={`text-sm font-semibold tabular-nums ${
+                            summary.monthBalance < 0 ? 'text-red-700' : 'text-slate-900'
+                          }`}
+                        >
+                          {formatINR(summary.monthBalance)}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[11px] text-slate-500">Sheets</p>
+                        <p className="text-sm font-semibold tabular-nums text-slate-900">
+                          {summary.sheetsCount}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {bus.role === 'owner' && (summary?.taxAlert || summary?.insuranceAlert) && (
+                    <div className="space-y-1.5">
+                      {summary.taxAlert && (
+                        <div
+                          className={`flex items-center gap-1.5 text-[11px] font-medium px-2 py-1 rounded ${
+                            summary.taxAlert.overdue
+                              ? 'bg-red-50 text-red-700'
+                              : 'bg-amber-50 text-amber-800'
+                          }`}
+                        >
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                          <span>{summary.taxAlert.label}</span>
+                        </div>
+                      )}
+                      {summary.insuranceAlert && (
+                        <div
+                          className={`flex items-center gap-1.5 text-[11px] font-medium px-2 py-1 rounded ${
+                            summary.insuranceAlert.expired
+                              ? 'bg-red-50 text-red-700'
+                              : 'bg-amber-50 text-amber-800'
+                          }`}
+                        >
+                          <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                          <span>{summary.insuranceAlert.label}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-                <div className="flex items-center justify-between text-xs font-medium text-slate-600 pt-3 border-t border-slate-100 group-hover:text-slate-900">
+
+                <Link
+                  to={targetPath}
+                  className="flex items-center justify-between text-xs font-medium text-slate-700 pt-3 border-t border-slate-100 hover:text-slate-900"
+                >
                   <span>
                     {bus.role === 'owner' ? 'Open workspace' : 'Open current-month sheets'}
                   </span>
                   <ArrowRight className="h-4 w-4" />
-                </div>
-              </Link>
+                </Link>
+              </div>
             )
           })}
         </div>

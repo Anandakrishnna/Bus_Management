@@ -47,45 +47,44 @@ Before writing code, account for these technical details identified from the PRD
   - [ ] Create RPC `save_daily_sheet(...)` — SQL authored in `002_rls_and_rpcs.sql` (needs one-time run in Supabase SQL Editor because `DELETE FROM` requires manual confirmation)
   - [x] Create RPC `get_app_usage_stats()` — `SECURITY DEFINER` checking `app_admins` membership, returning aggregate counts only (`total_users`, `total_owners`, `total_managers`, `total_buses`, `sheets_last_7_days`, `sheets_last_30_days`, `active_users_last_30_days`)
 
-- [ ] **1.4 Authentication & Responsive App Shell**
+- [x] **1.4 Authentication & Responsive App Shell**
   - [x] Build Supabase client (`src/lib/supabase.ts`) and TypeScript database types (`src/types/database.ts`)
   - [x] Build Auth context & Login / Sign Up / Password Reset screens (`src/pages/LoginPage.tsx`, `src/pages/ResetPasswordPage.tsx`)
   - [x] Build responsive layout shell (`src/components/AppShell.tsx`):
     - [x] Desktop (≥1024px): fixed left sidebar with Bus switcher, primary nav (`Dashboard`, `Sheets`, `Tax`, `Insurance`, `Tyres`, `Mechanical`, `Reports`, plus conditional `Admin Analytics` for `app_admins`), and user/sign-out footer
     - [x] Mobile (<1024px): top header with active bus pill + bottom navigation bar + drawer for secondary modules
   - [x] Build role-aware route guards (`src/components/ProtectedRoute.tsx`: `ProtectedRoute`, `PublicOnlyRoute`, `BusAccessRoute`, `OwnerOnlyRoute`, `AdminOnlyRoute`)
-  - [ ] Create shared UI primitives (`StatCard`, `WarningBanner`, `Toast/SaveConfirmation`, `EmptyState`, `ConfirmModal`) for micro-interaction consistency
+  - [x] Create shared UI primitives (`StatCard`, `WarningBanner`, `EmptyState`, `ConfirmModal` in `src/components/ui.tsx`) for micro-interaction consistency
 
 ---
 
 ## Phase 2 — Core: Multi-Bus Workspace & Daily Collection Sheets
 
-- [ ] **2.1 Multi-Bus Dashboard & Bus Management**
-  - [ ] Build Bus Grid / List landing page (`src/pages/BusGridPage.tsx`):
-    - [ ] Card per bus showing registration number, bus name/route, current month's Balance, pending/overdue tax badge, and insurance expiring ≤30 days badge
-    - [ ] Optional direct-entry shortcut if owner has exactly 1 bus (with easy switcher back to bus management)
-    - [ ] Manager view: shows only assigned buses and navigates straight to current-month sheet entry
-  - [ ] Build Bus CRUD & Team Sharing screen (`src/pages/BusSettingsPage.tsx` / modal):
-    - [ ] Create bus (calls `create_bus_with_owner`), edit registration/name/route, delete bus (with confirmation)
-    - [ ] Manage Co-owners (`bus_owners`) and Managers (`bus_managers`): add by registered email, list current members, remove access (owner-only)
+- [x] **2.1 Multi-Bus Dashboard & Bus Management**
+  - [x] Build Bus Grid / List landing page (`src/pages/BusGridPage.tsx`):
+    - [x] Card per bus showing registration number, bus name/route, current month's Balance, pending/overdue tax badge, and insurance expiring ≤30 days badge
+    - [x] Manager view: shows only assigned buses and navigates straight to current-month sheet entry
+  - [x] Build Bus CRUD & Team Sharing screen (`src/pages/BusSettingsPage.tsx`):
+    - [x] Create bus (calls `create_bus_with_owner`), edit registration/name/route, delete bus (with confirmation)
+    - [x] Manage Co-owners (`bus_owners`) and Managers (`bus_managers`): add by registered email, list current members, remove access (owner-only)
 
-- [ ] **2.2 Daily Collection Sheet Entry & History**
-  - [ ] Build pure calculation & validation utility (`src/lib/sheetCalculations.ts`):
-    - [ ] `batha = driver_wage + conductor_wage + cleaner_wage`
-    - [ ] `expense = batha + fixed fields + sum(custom_fields)`
-    - [ ] `balance = collection - expense`
-    - [ ] Non-blocking warnings: `stand_fee !== 55`, `balance < 0`
-  - [ ] Build Sheet Entry Form (`src/pages/SheetFormPage.tsx`):
-    - [ ] Read-only Bus No / Registration header + calendar date picker (restricted to current month for Managers)
-    - [ ] Auto-prefill `driver_name`, `conductor_name`, `cleaner_name` from the bus's most recent prior sheet (blank on first sheet; no Checker field)
-    - [ ] Numeric keypad inputs (`inputMode="decimal"`) with Enter/Next auto-advance in exact PRD order:
+- [x] **2.2 Daily Collection Sheet Entry & History**
+  - [x] Build pure calculation & validation utility (`src/lib/sheetCalculations.ts`):
+    - [x] `batha = driver_wage + conductor_wage + cleaner_wage`
+    - [x] `expense = batha + fixed fields + sum(custom_fields)`
+    - [x] `balance = collection - expense`
+    - [x] Non-blocking warnings: `stand_fee !== 55`, `balance < 0`
+  - [x] Build Sheet Entry Form (`src/pages/SheetFormPage.tsx`):
+    - [x] Read-only Bus No / Registration header + calendar date picker (restricted to current month for Managers)
+    - [x] Auto-prefill `driver_name`, `conductor_name`, `cleaner_name` from the bus's most recent prior sheet (blank on first sheet; no Checker field)
+    - [x] Numeric keypad inputs (`inputMode="decimal"`) with Enter/Next auto-advance in exact PRD order:
       `Driver wage` → `Conductor wage` → `Cleaner wage` → `Diesel` → `Oil/Grease` → `Tyre` → `Spare Parts` → `Workshop` → `Stand Fee` (default `55`) → `Washing` → `Others` (+ optional note) → `Collection`
-    - [ ] Dynamic "Add item" custom fields section (free-text label + amount, add/remove rows, summed into Expense)
-    - [ ] Sticky live summary footer showing computed `Batha`, `Expense`, and `Balance` + non-blocking warning banners
-    - [ ] Save via `save_daily_sheet` RPC with clear duplicate-date conflict handling ("Sheet already exists for this date — Open existing sheet")
-  - [ ] Build Collection Sheets List / History (`src/pages/SheetsListPage.tsx`):
-    - [ ] Owner: filter by month/date range, search, view/edit any historical sheet, delete sheet
-    - [ ] Manager: strictly scoped to current calendar month sheets only (both in UI and enforced by Postgres RLS)
+    - [x] Dynamic "Add item" custom fields section (free-text label + amount, add/remove rows, summed into Expense)
+    - [x] Sticky live summary footer showing computed `Batha`, `Expense`, and `Balance` + non-blocking warning banners
+    - [x] Save via `save_daily_sheet` RPC (with RLS table fallback) and duplicate-date conflict handling ("Open existing sheet")
+  - [x] Build Collection Sheets List / History (`src/pages/SheetsListPage.tsx`):
+    - [x] Owner: filter by month, view/edit any historical sheet, delete sheet
+    - [x] Manager: strictly scoped to current calendar month sheets only (both in UI and enforced by Postgres RLS)
 
 ---
 

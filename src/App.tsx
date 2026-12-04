@@ -11,6 +11,10 @@ import { AppShell } from './components/AppShell'
 import { LoginPage } from './pages/LoginPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { BusGridPage } from './pages/BusGridPage'
+import { BusDashboardPage } from './pages/BusDashboardPage'
+import { BusSettingsPage } from './pages/BusSettingsPage'
+import { SheetsListPage } from './pages/SheetsListPage'
+import { SheetFormPage } from './pages/SheetFormPage'
 import { BusWorkspacePage } from './pages/BusWorkspacePage'
 import { AdminAnalyticsPage } from './pages/AdminAnalyticsPage'
 
@@ -43,7 +47,23 @@ function AppRoutes() {
             path="sheets"
             element={
               <AppShell>
-                <BusWorkspacePage section="sheets" />
+                <SheetsListPage />
+              </AppShell>
+            }
+          />
+          <Route
+            path="sheets/new"
+            element={
+              <AppShell>
+                <SheetFormPage />
+              </AppShell>
+            }
+          />
+          <Route
+            path="sheets/:sheetId"
+            element={
+              <AppShell>
+                <SheetFormPage />
               </AppShell>
             }
           />
@@ -54,7 +74,15 @@ function AppRoutes() {
               index
               element={
                 <AppShell>
-                  <BusWorkspacePage section="dashboard" />
+                  <BusDashboardPage />
+                </AppShell>
+              }
+            />
+            <Route
+              path="settings"
+              element={
+                <AppShell>
+                  <BusSettingsPage />
                 </AppShell>
               }
             />
