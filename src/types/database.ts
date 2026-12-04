@@ -91,6 +91,50 @@ export interface BusInsurance {
   updated_at: string
 }
 
+export interface BusTyre {
+  id: string
+  bus_id: string
+  position_label: string
+  purchase_date: string | null
+  serial_number: string | null
+  case_number: number
+  notes: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface BusTyreCase {
+  id: string
+  tyre_id: string
+  bus_id: string
+  case_number: number
+  event_date: string
+  serial_number: string | null
+  notes: string | null
+  created_at: string
+}
+
+export interface MechanicalWork {
+  id: string
+  bus_id: string
+  work_date: string
+  part_name: string
+  part_cost: number
+  labor_cost: number
+  notes: string | null
+  created_at: string
+}
+
+export interface NonMechanicalLabor {
+  id: string
+  bus_id: string
+  work_date: string
+  description: string
+  cost: number
+  notes: string | null
+  created_at: string
+}
+
 export interface AppUsageStats {
   total_users: number
   total_owners: number

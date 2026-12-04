@@ -15,6 +15,10 @@ import { BusDashboardPage } from './pages/BusDashboardPage'
 import { BusSettingsPage } from './pages/BusSettingsPage'
 import { SheetsListPage } from './pages/SheetsListPage'
 import { SheetFormPage } from './pages/SheetFormPage'
+import { TaxPage } from './pages/TaxPage'
+import { InsurancePage } from './pages/InsurancePage'
+import { TyresPage } from './pages/TyresPage'
+import { MechanicalPage } from './pages/MechanicalPage'
 import { BusWorkspacePage } from './pages/BusWorkspacePage'
 import { AdminAnalyticsPage } from './pages/AdminAnalyticsPage'
 
@@ -90,7 +94,7 @@ function AppRoutes() {
               path="tax"
               element={
                 <AppShell>
-                  <BusWorkspacePage section="tax" />
+                  <TaxPage />
                 </AppShell>
               }
             />
@@ -98,7 +102,7 @@ function AppRoutes() {
               path="insurance"
               element={
                 <AppShell>
-                  <BusWorkspacePage section="insurance" />
+                  <InsurancePage />
                 </AppShell>
               }
             />
@@ -106,7 +110,7 @@ function AppRoutes() {
               path="tyres"
               element={
                 <AppShell>
-                  <BusWorkspacePage section="tyres" />
+                  <TyresPage />
                 </AppShell>
               }
             />
@@ -114,7 +118,7 @@ function AppRoutes() {
               path="mechanical"
               element={
                 <AppShell>
-                  <BusWorkspacePage section="mechanical" />
+                  <MechanicalPage />
                 </AppShell>
               }
             />

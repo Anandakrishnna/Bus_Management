@@ -10,7 +10,14 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
-import { formatDisplayDate, formatINR, getCurrentMonthIST, getMonthDateBounds, getTodayIST } from '../lib/format'
+import {
+  daysBetween,
+  formatDisplayDate,
+  formatINR,
+  getCurrentMonthIST,
+  getMonthDateBounds,
+  getTodayIST,
+} from '../lib/format'
 import { EmptyState, WarningBanner } from '../components/ui'
 
 interface BusCardSummary {
@@ -18,14 +25,6 @@ interface BusCardSummary {
   sheetsCount: number
   taxAlert: { label: string; overdue: boolean } | null
   insuranceAlert: { label: string; expired: boolean } | null
-}
-
-function daysBetween(fromIso: string, toIso: string): number {
-  const [fy, fm, fd] = fromIso.split('-').map(Number)
-  const [ty, tm, td] = toIso.split('-').map(Number)
-  const fromUtc = Date.UTC(fy, fm - 1, fd)
-  const toUtc = Date.UTC(ty, tm - 1, td)
-  return Math.round((toUtc - fromUtc) / (1000 * 60 * 60 * 24))
 }
 
 export function BusGridPage() {

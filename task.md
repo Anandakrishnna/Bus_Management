@@ -90,27 +90,27 @@ Before writing code, account for these technical details identified from the PRD
 
 ## Phase 3 — Business Modules (Owner-Only)
 
-- [ ] **3.1 Quarterly Tax Tracking (`src/pages/TaxPage.tsx`)**
-  - [ ] Build tax schedule helper (`src/lib/taxSchedule.ts`) for Kerala fixed due dates: Feb 14, May 14, Aug 14, Nov 14
-  - [ ] List upcoming, overdue, and paid tax records per bus
-  - [ ] Inline/modal edit to enter `amount`, mark `Paid` (requiring `paid_date`), or revert to `Pending` with optional `notes`
-  - [ ] Add "Generate Next Year's Tax Dates" button (inserts next year's 4 quarterly rows idempotently via `ON CONFLICT DO NOTHING`)
+- [x] **3.1 Quarterly Tax Tracking (`src/pages/TaxPage.tsx`)**
+  - [x] Build tax schedule helper (`src/lib/businessModules.ts`) for Kerala fixed due dates: Feb 14, May 14, Aug 14, Nov 14
+  - [x] List upcoming, overdue, and paid tax records per bus
+  - [x] Inline edit to enter `amount`, mark `Paid` (requiring `paid_date`), or revert to `Pending` with optional `notes`
+  - [x] Add "Generate Next Year's Tax Dates" button (inserts next year's 4 quarterly rows idempotently)
 
-- [ ] **3.2 Insurance Tracking (`src/pages/InsurancePage.tsx`)**
-  - [ ] List policy history per bus sorted by `expiry_date` descending; highlight current active policy (latest `expiry_date`)
-  - [ ] Add/Edit/Delete insurance policy (`policy_number`, `provider`, `start_date`, `expiry_date`, `premium_amount`)
-  - [ ] Compute expiry status badge (`Active`, `Expiring in X days` when ≤30 days, `Expired`)
+- [x] **3.2 Insurance Tracking (`src/pages/InsurancePage.tsx`)**
+  - [x] List policy history per bus sorted by `expiry_date` descending; highlight current active policy (latest `expiry_date`)
+  - [x] Add/Edit/Delete insurance policy (`policy_number`, `provider`, `start_date`, `expiry_date`, `premium_amount`)
+  - [x] Compute expiry status badge (`Active`, `Expiring in X days` when ≤30 days, `Expired`)
 
-- [ ] **3.3 Individual Tyre Asset Tracking (`src/pages/TyresPage.tsx`)**
-  - [ ] List physical tyres per bus sorted alphabetically by `position_label`
-  - [ ] Add new tyre (`position_label`, `purchase_date`, `serial_number`, `case_number` defaulting to `1`, `notes`)
-  - [ ] Add "Log Retread / New Case" action that increments `case_number` while preserving all prior case history rows in an expandable timeline per tyre
-  - [ ] Support editing notes/serial or retiring a tyre without losing historical cases
+- [x] **3.3 Individual Tyre Asset Tracking (`src/pages/TyresPage.tsx`)**
+  - [x] List physical tyres per bus sorted alphabetically by `position_label`
+  - [x] Add new tyre (`position_label`, `purchase_date`, `serial_number`, `case_number` defaulting to `1`, `notes`)
+  - [x] Add "Log New Case" action that increments `case_number` while preserving all prior case history rows in an expandable timeline per tyre
+  - [x] Support editing notes/serial or deleting a tyre
 
-- [ ] **3.4 Mechanical Work & Non-Mechanical Labor Logs (`src/pages/MechanicalPage.tsx`)**
-  - [ ] Two clear tabs/sections within Mechanical:
-    - [ ] **Mechanical Work**: date, `part_name`, `part_cost`, `labor_cost`, computed `total_cost = part_cost + labor_cost`, `notes` (CRUD + date filter + monthly total summary)
-    - [ ] **Non-Mechanical Labor**: date, `description`, `cost`, `notes` (CRUD + date filter + monthly total summary)
+- [x] **3.4 Mechanical Work & Non-Mechanical Labor Logs (`src/pages/MechanicalPage.tsx`)**
+  - [x] Two clear tabs within Mechanical:
+    - [x] **Mechanical Work**: date, `part_name`, `part_cost`, `labor_cost`, computed `total_cost = part_cost + labor_cost`, `notes` (CRUD + month/all filter + total summary)
+    - [x] **Non-Mechanical Labor**: date, `description`, `cost`, `notes` (CRUD + month/all filter + total summary)
 
 ---
 
