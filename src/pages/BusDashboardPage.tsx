@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Plus, Settings } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
+import { useRealtimeRefresh } from '../lib/useRealtimeRefresh'
 import type { BusInsurance, BusTaxRecord, DailySheetComputed } from '../types/database'
 import {
   daysBetween,
@@ -25,54 +26,51 @@ export function BusDashboardPage() {
   const [pendingTaxes, setPendingTaxes] = useState<BusTaxRecord[]>([])
   const [latestInsurance, setLatestInsurance] = useState<BusInsurance | null>(null)
 
-  useEffect(() => {
-    let cancelled = false
-    async function loadDashboard() {
-      if (!busId) return
-      setLoading(true)
-      const { start, end } = getMonthDateBounds(getCurrentMonthIST())
+  const loadDashboard = useCallback(async () => {
+    if (!busId) return
+    setLoading(true)
+    const { start, end } = getMonthDateBounds(getCurrentMonthIST())
 
-      const [monthRes, recentRes, taxRes, insRes] = await Promise.all([
-        supabase
-          .from('daily_sheets_computed')
-          .select('*')
-          .eq('bus_id', busId)
-          .gte('sheet_date', start)
-          .lte('sheet_date', end),
-        supabase
-          .from('daily_sheets_computed')
-          .select('*')
-          .eq('bus_id', busId)
-          .order('sheet_date', { ascending: false })
-          .limit(5),
-        supabase
-          .from('bus_tax_records')
-          .select('*')
-          .eq('bus_id', busId)
-          .eq('status', 'pending')
-          .order('due_date', { ascending: true }),
-        supabase
-          .from('bus_insurance')
-          .select('*')
-          .eq('bus_id', busId)
-          .order('expiry_date', { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-      ])
+    const [monthRes, recentRes, taxRes, insRes] = await Promise.all([
+      supabase
+        .from('daily_sheets_computed')
+        .select('*')
+        .eq('bus_id', busId)
+        .gte('sheet_date', start)
+        .lte('sheet_date', end),
+      supabase
+        .from('daily_sheets_computed')
+        .select('*')
+        .eq('bus_id', busId)
+        .order('sheet_date', { ascending: false })
+        .limit(5),
+      supabase
+        .from('bus_tax_records')
+        .select('*')
+        .eq('bus_id', busId)
+        .eq('status', 'pending')
+        .order('due_date', { ascending: true }),
+      supabase
+        .from('bus_insurance')
+        .select('*')
+        .eq('bus_id', busId)
+        .order('expiry_date', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ])
 
-      if (cancelled) return
-      setMonthSheets((monthRes.data ?? []) as DailySheetComputed[])
-      setRecentSheets((recentRes.data ?? []) as DailySheetComputed[])
-      setPendingTaxes((taxRes.data ?? []) as BusTaxRecord[])
-      setLatestInsurance((insRes.data as BusInsurance | null) ?? null)
-      setLoading(false)
-    }
-
-    void loadDashboard()
-    return () => {
-      cancelled = true
-    }
+    setMonthSheets((monthRes.data ?? []) as DailySheetComputed[])
+    setRecentSheets((recentRes.data ?? []) as DailySheetComputed[])
+    setPendingTaxes((taxRes.data ?? []) as BusTaxRecord[])
+    setLatestInsurance((insRes.data as BusInsurance | null) ?? null)
+    setLoading(false)
   }, [busId])
+
+  useEffect(() => {
+    void loadDashboard()
+  }, [loadDashboard])
+
+  useRealtimeRefresh(`dashboard-${busId ?? 'none'}`, Boolean(busId), loadDashboard)
 
   const monthStats = useMemo(() => {
     return monthSheets.reduce(

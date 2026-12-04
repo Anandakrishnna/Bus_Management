@@ -33,6 +33,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const activeBus = buses.find((b) => b.id === busId) ?? null
   const activeRole = getBusRole(busId)
+  const hasOwnedBus = buses.some((b) => b.role === 'owner')
 
   const busNavItems: NavItem[] = activeBus
     ? [
@@ -117,6 +118,22 @@ export function AppShell({ children }: { children: ReactNode }) {
             <BusIcon className="h-4 w-4 shrink-0" />
             <span>My Buses</span>
           </NavLink>
+
+          {hasOwnedBus && (
+            <NavLink
+              to="/reports"
+              className={({ isActive }) =>
+                `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                }`
+              }
+            >
+              <FileSpreadsheet className="h-4 w-4 shrink-0" />
+              <span>Fleet Reports</span>
+            </NavLink>
+          )}
 
           {busNavItems.map((item) => {
             const Icon = item.icon
@@ -221,6 +238,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <BusIcon className="h-4 w-4" />
                 <span>My Buses</span>
               </NavLink>
+              {hasOwnedBus && (
+                <NavLink
+                  to="/reports"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  <FileSpreadsheet className="h-4 w-4" />
+                  <span>Fleet Reports</span>
+                </NavLink>
+              )}
               {busNavItems.map((item) => {
                 const Icon = item.icon
                 return (

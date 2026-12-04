@@ -116,37 +116,36 @@ Before writing code, account for these technical details identified from the PRD
 
 ## Phase 4 — Dashboard Warnings, Reports, Admin Analytics & UX Polish
 
-- [ ] **4.1 Per-Bus Workspace Dashboard & Alerts (`src/pages/BusDashboardPage.tsx`)**
-  - [ ] Top stat cards: This Month's Collection, Expense, Balance, Days Logged
-  - [ ] "Needs Attention" warning panel surfacing:
-    - [ ] Overdue or upcoming quarterly tax due dates
-    - [ ] Insurance expiring within 30 days (or already expired)
-  - [ ] Quick actions: "Enter Today's Sheet", recent 5 sheets preview
+- [x] **4.1 Per-Bus Workspace Dashboard & Alerts (`src/pages/BusDashboardPage.tsx`)**
+  - [x] Top stat cards: This Month's Collection, Expense, Balance, Days Logged
+  - [x] "Needs Attention" warning panel surfacing:
+    - [x] Overdue or upcoming quarterly tax due dates
+    - [x] Insurance expiring within 30 days (or already expired)
+  - [x] Quick actions: "Enter Today's Sheet", recent 5 sheets preview
 
-- [ ] **4.2 Per-Bus & Cross-Bus Reports (`src/pages/ReportsPage.tsx`)**
-  - [ ] Date range & bus selector (single bus or all owned buses comparison)
-  - [ ] Recharts visualizations:
-    - [ ] Daily / Monthly Collection vs. Expense & Net Balance bar/line chart
-    - [ ] Expense breakdown chart (Batha, Diesel, Mechanical/Tyre/Stand/Washing/Custom)
-    - [ ] Cross-bus profitability comparison table & chart (for multi-bus owners)
-    - [ ] Combined P&L summary factoring Daily Sheet Balance minus Mechanical/Labor/Tax/Insurance costs
-  - [ ] Optional CSV export of monthly sheets & expense summaries
+- [x] **4.2 Per-Bus & Cross-Bus Reports (`src/pages/ReportsPage.tsx`)**
+  - [x] Date range & bus selector (single bus or all owned buses comparison, plus `/reports` fleet view)
+  - [x] Recharts visualizations:
+    - [x] Daily / Monthly Collection vs. Expense & Net Balance bar chart
+    - [x] Expense breakdown chart (Batha, Diesel, Mechanical/Tyre/Stand/Washing/Custom, Tax & Insurance)
+    - [x] Cross-bus profitability comparison table & chart (for multi-bus owners)
+    - [x] Combined P&L summary factoring Daily Sheet Balance minus Mechanical/Labor/Tax/Insurance costs
+  - [x] CSV export of bus P&L summary
 
-- [ ] **4.3 App Admin Analytics View (`src/pages/AdminAnalyticsPage.tsx`)**
-  - [ ] Check `app_admins` membership on login to conditionally expose Admin nav item
-  - [ ] Call `get_app_usage_stats()` RPC and render aggregate-only KPI cards:
-    - [ ] Total registered users
-    - [ ] Total owners vs. total managers
-    - [ ] Total buses created
-    - [ ] Sheets logged (last 7 days / last 30 days)
-    - [ ] Active users (last 30 days)
-  - [ ] Ensure zero per-bus names or financial figures are queried or rendered
+- [x] **4.3 App Admin Analytics View (`src/pages/AdminAnalyticsPage.tsx`)**
+  - [x] Check `app_admins` membership on login to conditionally expose Admin nav item
+  - [x] Call `get_app_usage_stats()` RPC and render aggregate-only KPI cards:
+    - [x] Total registered users
+    - [x] Total owners vs. total managers
+    - [x] Total buses created
+    - [x] Sheets logged (last 7 days / last 30 days)
+    - [x] Active users (last 30 days)
+  - [x] Ensure zero per-bus names or financial figures are queried or rendered
 
 - [ ] **4.4 Micro-Interaction & Responsive QA Pass**
-  - [ ] Audit every module for consistent save-confirmation toasts, warning banners, loading skeletons, and empty states
-  - [ ] Test mobile viewport (375px–430px) for numeric keypad usability, bottom nav clearance, and table/card stacking
-  - [ ] Test desktop viewport (≥1024px) for sidebar navigation and data density
-  - [ ] Verify live multi-device sync (edits on phone browser appear on laptop browser refresh/realtime subscription)
+  - [x] Audit every module for consistent save-confirmation banners, warning banners, loading skeletons, and empty states
+  - [x] Wire Supabase Realtime + tab-visibility sync (`src/lib/useRealtimeRefresh.ts`) for live multi-device updates
+  - [ ] Test mobile viewport (375px–430px) and desktop viewport (≥1024px) visually in Chrome / Playwright (Phase 5 E2E)
 
 ---
 

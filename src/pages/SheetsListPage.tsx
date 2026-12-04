@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { AlertTriangle, ClipboardList, Plus, Trash2 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
+import { useRealtimeRefresh } from '../lib/useRealtimeRefresh'
 import type { DailySheetComputed } from '../types/database'
 import {
   formatDisplayDate,
@@ -57,6 +58,8 @@ export function SheetsListPage() {
   useEffect(() => {
     void loadSheets()
   }, [loadSheets])
+
+  useRealtimeRefresh(`sheets-${busId ?? 'none'}`, Boolean(busId), loadSheets)
 
   const totals = useMemo(() => {
     return sheets.reduce(

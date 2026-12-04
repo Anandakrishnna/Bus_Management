@@ -79,3 +79,16 @@ export function AdminOnlyRoute() {
 
   return <Outlet />
 }
+
+export function AnyOwnerRoute() {
+  const { buses, membershipsLoading } = useAuth()
+
+  if (membershipsLoading) return <FullPageLoader />
+
+  const hasAnyOwnedBus = buses.some((b) => b.role === 'owner')
+  if (!hasAnyOwnedBus) {
+    return <Navigate to="/" replace />
+  }
+
+  return <Outlet />
+}

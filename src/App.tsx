@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
 import {
   AdminOnlyRoute,
+  AnyOwnerRoute,
   BusAccessRoute,
   OwnerOnlyRoute,
   ProtectedRoute,
@@ -19,7 +20,7 @@ import { TaxPage } from './pages/TaxPage'
 import { InsurancePage } from './pages/InsurancePage'
 import { TyresPage } from './pages/TyresPage'
 import { MechanicalPage } from './pages/MechanicalPage'
-import { BusWorkspacePage } from './pages/BusWorkspacePage'
+import { ReportsPage } from './pages/ReportsPage'
 import { AdminAnalyticsPage } from './pages/AdminAnalyticsPage'
 
 function AppRoutes() {
@@ -43,6 +44,18 @@ function AppRoutes() {
             </AppShell>
           }
         />
+
+        {/* Fleet-wide Owner Reports */}
+        <Route element={<AnyOwnerRoute />}>
+          <Route
+            path="/reports"
+            element={
+              <AppShell>
+                <ReportsPage />
+              </AppShell>
+            }
+          />
+        </Route>
 
         {/* Bus-scoped routes (Owner or Manager) */}
         <Route path="/buses/:busId" element={<BusAccessRoute />}>
@@ -126,7 +139,7 @@ function AppRoutes() {
               path="reports"
               element={
                 <AppShell>
-                  <BusWorkspacePage section="reports" />
+                  <ReportsPage />
                 </AppShell>
               }
             />
