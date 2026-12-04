@@ -2,8 +2,8 @@ import { useEffect } from 'react'
 import { supabase } from './supabase'
 
 /**
- * Triggers `onRefresh` when Supabase Realtime detects changes on core tables
- * or when the browser tab regains focus, keeping phone & laptop views in sync.
+ * Triggers `onRefresh` (debounced 250ms) when Supabase Realtime detects changes
+ * on core tables or when the browser tab regains focus.
  */
 export function useRealtimeRefresh(
   channelKey: string,
@@ -13,48 +13,57 @@ export function useRealtimeRefresh(
   useEffect(() => {
     if (!enabled) return
 
+    let timeoutId: number | undefined
+    const scheduleRefresh = () => {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId)
+      timeoutId = window.setTimeout(() => {
+        onRefresh()
+      }, 250)
+    }
+
     const channel = supabase
       .channel(`sync-${channelKey}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'daily_sheets' },
-        () => onRefresh()
+        scheduleRefresh
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'bus_tax_records' },
-        () => onRefresh()
+        scheduleRefresh
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'bus_insurance' },
-        () => onRefresh()
+        scheduleRefresh
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'bus_tyres' },
-        () => onRefresh()
+        scheduleRefresh
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'mechanical_works' },
-        () => onRefresh()
+        scheduleRefresh
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'non_mechanical_labor' },
-        () => onRefresh()
+        scheduleRefresh
       )
       .subscribe()
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        onRefresh()
+        scheduleRefresh()
       }
     }
     document.addEventListener('visibilitychange', handleVisibility)
 
     return () => {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId)
       document.removeEventListener('visibilitychange', handleVisibility)
       void supabase.removeChannel(channel)
     }

@@ -93,8 +93,16 @@ export function ReportsPage() {
   }, [activeBus, ownerBuses, scope])
 
   const loadReports = useCallback(async () => {
-    if (targetBusIds.length === 0) {
+    if (
+      targetBusIds.length === 0 ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(startDate) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(endDate) ||
+      startDate > endDate
+    ) {
       setLoading(false)
+      if (startDate && endDate && startDate > endDate) {
+        setErrorMsg('Start date must be on or before end date.')
+      }
       return
     }
     setLoading(true)
@@ -414,14 +422,14 @@ export function ReportsPage() {
               ) : (
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={expenseBreakdown} layout="vertical" margin={{ left: 20 }}>
+                    <BarChart data={expenseBreakdown} layout="vertical" margin={{ left: 8 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                       <XAxis type="number" tick={{ fontSize: 11, fill: '#64748b' }} />
                       <YAxis
                         type="category"
                         dataKey="category"
-                        width={130}
-                        tick={{ fontSize: 11, fill: '#334155' }}
+                        width={115}
+                        tick={{ fontSize: 10, fill: '#334155' }}
                       />
                       <Tooltip formatter={(value: number) => formatINR(Number(value))} />
                       <Bar dataKey="amount" name="Amount" radius={[0, 3, 3, 0]}>
