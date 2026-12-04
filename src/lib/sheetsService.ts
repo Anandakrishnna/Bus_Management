@@ -174,7 +174,18 @@ async function saveDailySheetViaTables(
     .eq('id', payload.sheetId)
     .eq('bus_id', payload.busId)
 
-  if (updateError) throw new Error(updateError.message)
+  if (updateError) {
+    if (updateError.code === '23505') {
+      const { data: conflict } = await supabase
+        .from('daily_sheets')
+        .select('id')
+        .eq('bus_id', payload.busId)
+        .eq('sheet_date', payload.sheetDate)
+        .maybeSingle()
+      throw new DuplicateSheetDateError(String(conflict?.id ?? ''))
+    }
+    throw new Error(updateError.message)
+  }
 
   const { error: delError } = await supabase
     .from('daily_sheet_custom_fields')

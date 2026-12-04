@@ -36,6 +36,7 @@ export function BusGridPage() {
   const [route, setRoute] = useState('')
   const [saving, setSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [summaryError, setSummaryError] = useState<string | null>(null)
   const [summaries, setSummaries] = useState<Record<string, BusCardSummary>>({})
 
   useEffect(() => {
@@ -73,6 +74,13 @@ export function BusGridPage() {
       ])
 
       if (cancelled) return
+
+      const firstErr = sheetsRes.error || taxRes.error || insRes.error
+      if (firstErr) {
+        setSummaryError(firstErr.message)
+      } else {
+        setSummaryError(null)
+      }
 
       const next: Record<string, BusCardSummary> = {}
       for (const busId of ownerBusIds) {
@@ -181,6 +189,8 @@ export function BusGridPage() {
           <span>Add Bus</span>
         </button>
       </div>
+
+      {summaryError && <WarningBanner tone="error">{summaryError}</WarningBanner>}
 
       {showCreate && (
         <form

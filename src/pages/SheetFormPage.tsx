@@ -685,6 +685,7 @@ function AmountInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
+        onWheel={(e) => e.currentTarget.blur()}
         placeholder="0"
         className={`w-full rounded-md border px-3 py-2 text-right text-sm tabular-nums focus:outline-none ${
           highlight
