@@ -700,8 +700,10 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
     await page.getByRole('link', { name: /^KL10GH3456/ }).click()
     await page.getByRole('link', { name: 'Tax', exact: true }).click()
     const yr = getTodayIST().slice(0, 4)
-    await expect(page.getByText(`14 Feb ${yr}`)).toBeVisible()
-    await expect(page.getByText(`14 Nov ${yr}`)).toBeVisible()
+    await expect(page.getByRole('cell', { name: `14 Feb ${yr}` })).toBeVisible()
+    await expect(page.getByRole('cell', { name: `14 May ${yr}` })).toBeVisible()
+    await expect(page.getByRole('cell', { name: `14 Aug ${yr}` })).toBeVisible()
+    await expect(page.getByRole('cell', { name: `14 Nov ${yr}` })).toBeVisible()
   })
 
   test('AT-2 & AT-3: co-owner sees identical full data; manager restricted to current-month sheets only', async ({

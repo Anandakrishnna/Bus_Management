@@ -145,7 +145,7 @@ Before writing code, account for these technical details identified from the PRD
 - [ ] **4.4 Micro-Interaction & Responsive QA Pass**
   - [x] Audit every module for consistent save-confirmation banners, warning banners, loading skeletons, and empty states
   - [x] Wire Supabase Realtime + tab-visibility sync (`src/lib/useRealtimeRefresh.ts`) for live multi-device updates
-  - [ ] Test mobile viewport (375px–430px) and desktop viewport (≥1024px) visually in Chrome / Playwright (Phase 5 E2E)
+  - [x] Test mobile viewport (375px–430px) and desktop viewport (≥1024px) visually in Chrome / Playwright (Phase 5 E2E)
 
 ---
 
