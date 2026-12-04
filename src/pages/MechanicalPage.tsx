@@ -400,6 +400,7 @@ export function MechanicalPage() {
                   <input
                     id="mech-part-cost"
                     type="number"
+                    min="0"
                     step="0.01"
                     inputMode="decimal"
                     value={partCost}
@@ -416,6 +417,7 @@ export function MechanicalPage() {
                   <input
                     id="mech-labor-cost"
                     type="number"
+                    min="0"
                     step="0.01"
                     inputMode="decimal"
                     value={laborCost}
@@ -597,6 +599,7 @@ export function MechanicalPage() {
                   <input
                     id="labor-cost"
                     type="number"
+                    min="0"
                     step="0.01"
                     required
                     inputMode="decimal"

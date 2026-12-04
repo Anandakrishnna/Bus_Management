@@ -201,7 +201,7 @@ export function TyresPage() {
       // Ensure prior case exists in bus_tyre_cases if tyre was created outside this UI
       const existingCases = casesByTyre[retreadTarget.id] ?? []
       if (existingCases.length === 0) {
-        await supabase.from('bus_tyre_cases').insert({
+        const { error: seedErr } = await supabase.from('bus_tyre_cases').insert({
           tyre_id: retreadTarget.id,
           bus_id: busId,
           case_number: retreadTarget.case_number,
@@ -209,6 +209,10 @@ export function TyresPage() {
           serial_number: retreadTarget.serial_number,
           notes: retreadTarget.notes || 'Prior case record',
         })
+        if (seedErr) {
+          setErrorMsg(seedErr.message)
+          return
+        }
       }
 
       const { error: insertErr } = await supabase.from('bus_tyre_cases').insert({

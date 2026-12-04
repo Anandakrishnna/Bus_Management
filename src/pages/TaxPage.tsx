@@ -137,8 +137,8 @@ export function TaxPage() {
     }
 
     const parsedAmount = editAmount.trim() === '' ? null : Number.parseFloat(editAmount)
-    if (parsedAmount !== null && !Number.isFinite(parsedAmount)) {
-      setFormError('Enter a valid tax amount.')
+    if (parsedAmount !== null && (!Number.isFinite(parsedAmount) || parsedAmount < 0)) {
+      setFormError('Enter a valid non-negative tax amount.')
       return
     }
 
@@ -244,6 +244,7 @@ export function TaxPage() {
               <input
                 id="tax-amount"
                 type="number"
+                min="0"
                 step="0.01"
                 inputMode="decimal"
                 value={editAmount}
