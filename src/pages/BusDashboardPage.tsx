@@ -83,12 +83,12 @@ export function BusDashboardPage() {
   const brakeDiff = bus?.brake_date ? daysBetween(today, bus.brake_date) : null
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 border-b border-[#c9c7b9] pb-4">
+    <div className="space-y-3.5">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2.5 border-b border-[#c9c7b9] pb-2.5">
         <div>
-          <p className="eyebrow mb-1">Bus Workspace</p>
+          <p className="eyebrow mb-0.5">Bus Workspace</p>
           <div className="flex items-baseline gap-2.5">
-            <h1 className="font-editorial text-3xl text-[#252923] tracking-tight">
+            <h1 className="font-editorial text-2xl sm:text-[26px] text-[#252923] tracking-tight">
               {bus?.registration_number ?? 'Bus Dashboard'}
             </h1>
             {bus?.name && <span className="text-sm text-[#62655c]">{bus.name}</span>}
@@ -132,38 +132,38 @@ export function BusDashboardPage() {
         </div>
       ) : (
         <>
-          <div className="stat-band grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#51584a]">
-            <div className="p-4 sm:p-5">
+          <div className="stat-band max-w-2xl grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#51584a]">
+            <div className="px-3.5 py-2.5 sm:px-4 sm:py-3">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#b2b5a8]">
                 {selectedMonth === currentMonthIST
                   ? 'This Month Balance'
                   : `${formatMonthHeading(selectedMonth)} Balance`}
               </p>
               <p
-                className={`font-editorial text-2xl sm:text-3xl tabular-nums mt-1.5 ${
+                className={`font-editorial text-xl sm:text-2xl tabular-nums mt-0.5 ${
                   monthBalance < 0 ? 'text-[#d8c4b1]' : 'text-[#d8dccb]'
                 }`}
               >
                 {formatINR(monthBalance)}
               </p>
             </div>
-            <div className="p-4 sm:p-5 stat-band-cell">
+            <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 stat-band-cell">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#b2b5a8]">
                 Days Marked
               </p>
-              <p className="font-editorial text-2xl sm:text-3xl tabular-nums text-[#eee9df] mt-1.5">
+              <p className="font-editorial text-xl sm:text-2xl tabular-nums text-[#eee9df] mt-0.5">
                 {calendarSummary.markedDays}
-                <span className="text-sm text-[#b2b5a8] ml-1.5">
+                <span className="text-xs text-[#b2b5a8] ml-1.5">
                   / {calendarSummary.daysInMonth}
                 </span>
               </p>
             </div>
-            <div className="p-4 sm:p-5 stat-band-cell">
+            <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 stat-band-cell">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#b2b5a8]">
                 {calendarSummary.isMonthEnded ? 'Bus Did Not Run' : 'Unmarked Past Days'}
               </p>
               <p
-                className={`font-editorial text-2xl sm:text-3xl tabular-nums mt-1.5 ${
+                className={`font-editorial text-xl sm:text-2xl tabular-nums mt-0.5 ${
                   (calendarSummary.isMonthEnded
                     ? calendarSummary.notRunDays
                     : calendarSummary.unmarkedPastDays) > 0

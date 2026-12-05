@@ -34,7 +34,7 @@ export function MonthlySheetCalendar({
 
   const renderCellContent = (cell: CalendarDayCell) => {
     const isToday = cell.dateIso === todayIso
-    const baseBox = `min-h-[42px] sm:min-h-[46px] p-1 sm:p-1.5 border flex flex-col justify-between transition-colors ${
+    const baseBox = `min-h-[36px] sm:min-h-[40px] p-1 border flex flex-col justify-between transition-colors ${
       isToday ? 'ring-2 ring-inset ring-[#252923]' : ''
     }`
 
@@ -130,8 +130,8 @@ export function MonthlySheetCalendar({
   }
 
   return (
-    <div className="bg-[#f7f4ec] border border-[#c9c7b9] p-3 sm:p-4 space-y-3 max-w-2xl">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-[#c9c7b9] pb-2.5">
+    <div className="bg-[#f7f4ec] border border-[#c9c7b9] p-2.5 sm:p-3 space-y-2 max-w-2xl">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-[#c9c7b9] pb-2">
         <div>
           <p className="eyebrow">Daily Collection Calendar</p>
           <h2 className="font-editorial text-lg sm:text-xl text-[#252923] tracking-tight">
@@ -198,7 +198,7 @@ export function MonthlySheetCalendar({
           </div>
         ))}
         {leadingBlanks.map((blank) => (
-          <div key={`blank-${blank}`} className="min-h-[42px] sm:min-h-[46px]" />
+          <div key={`blank-${blank}`} className="min-h-[36px] sm:min-h-[40px]" />
         ))}
         {summary.days.map(renderCellContent)}
       </div>
