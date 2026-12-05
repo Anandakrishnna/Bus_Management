@@ -6,7 +6,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Plus, Trash2 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
@@ -55,6 +55,7 @@ type NumericFieldKey = (typeof NUMERIC_FIELD_ORDER)[number]
 
 export function SheetFormPage() {
   const { busId, sheetId } = useParams<{ busId: string; sheetId?: string }>()
+  const [searchParams] = useSearchParams()
   const isEdit = Boolean(sheetId)
   const navigate = useNavigate()
   const { buses, getBusRole } = useAuth()
@@ -67,13 +68,25 @@ export function SheetFormPage() {
     []
   )
 
+  const initialDate = useMemo(() => {
+    const requested = searchParams.get('date')
+    const today = getTodayIST()
+    if (!requested || !/^\d{4}-\d{2}-\d{2}$/.test(requested) || requested > today) {
+      return today
+    }
+    if (isManager && !isDateInCurrentISTMonth(requested)) {
+      return today
+    }
+    return requested
+  }, [isManager, searchParams])
+
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [duplicateSheetId, setDuplicateSheetId] = useState<string | null>(null)
   const [savedToast, setSavedToast] = useState<string | null>(null)
 
-  const [sheetDate, setSheetDate] = useState(getTodayIST())
+  const [sheetDate, setSheetDate] = useState(initialDate)
   const [driverName, setDriverName] = useState('')
   const [conductorName, setConductorName] = useState('')
   const [cleanerName, setCleanerName] = useState('')

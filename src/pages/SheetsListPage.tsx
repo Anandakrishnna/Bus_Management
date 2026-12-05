@@ -12,6 +12,7 @@ import {
   getMonthDateBounds,
 } from '../lib/format'
 import { ConfirmModal, EmptyState, StatCard, WarningBanner } from '../components/ui'
+import { MonthlySheetCalendar } from '../components/MonthlySheetCalendar'
 
 export function SheetsListPage() {
   const { busId } = useParams<{ busId: string }>()
@@ -149,6 +150,17 @@ export function SheetsListPage() {
         />
         <StatCard label="Sheets Logged" value={sheets.length} />
       </div>
+
+      {!loading && busId && (
+        <MonthlySheetCalendar
+          busId={busId}
+          yearMonth={activeMonth}
+          sheets={sheets}
+          canSwitchMonth={isOwner}
+          onChangeMonth={setSelectedMonth}
+          showBalance={isOwner}
+        />
+      )}
 
       {loading ? (
         <div className="space-y-2">

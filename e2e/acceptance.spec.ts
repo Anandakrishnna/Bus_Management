@@ -647,11 +647,21 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
     // AT-7: Insurance expiring within 30 days surfaces warning badge on bus card & dashboard
     await expect(page.getByText(/Insurance expires in 12d/i).first()).toBeVisible()
 
-    // Open Bus 1 workspace: Insurance warning shows on dashboard, Tax due notification shows on Tax nav/page instead
+    // Open Bus 1 workspace: Insurance warning shows on dashboard, Tax due notification shows on Tax nav/page instead;
+    // dashboard hides Collection/Expense totals and renders the Monthly Collection Calendar
     await page.getByRole('link', { name: /^KL07AB1234/ }).click()
     await expect(page.getByText(/Insurance expires in 12 days/i).first()).toBeVisible()
     await expect(page.getByText(/Quarterly Tax due/i)).toHaveCount(0)
+    await expect(page.getByText(/This Month Collection/i)).toHaveCount(0)
+    await expect(page.getByText(/This Month Expense/i)).toHaveCount(0)
+    await expect(page.getByText(/This Month Balance/i)).toBeVisible()
+    await expect(page.getByText(/Daily Collection Calendar/i)).toBeVisible()
     await expect(page.getByTestId('tax-due-dot')).toBeVisible()
+
+    // Stepping to previous ended month shows unmarked days as Bus Did Not Run
+    await page.getByRole('button', { name: /previous month/i }).click()
+    await expect(page.getByText(/Bus Did Not Run/i).first()).toBeVisible()
+    await page.getByRole('button', { name: /next month/i }).click()
 
     // AT-4: Daily sheet with custom field updates Expense & Balance
     await page.getByRole('link', { name: /enter today's sheet/i }).click()

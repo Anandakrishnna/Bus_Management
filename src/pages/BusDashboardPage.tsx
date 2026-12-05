@@ -13,6 +13,8 @@ import {
   getMonthDateBounds,
   getTodayIST,
 } from '../lib/format'
+import { buildMonthCalendar, formatMonthHeading } from '../lib/sheetCalendar'
+import { MonthlySheetCalendar } from '../components/MonthlySheetCalendar'
 import { WarningBanner } from '../components/ui'
 
 export function BusDashboardPage() {
@@ -20,6 +22,8 @@ export function BusDashboardPage() {
   const { buses } = useAuth()
   const bus = buses.find((b) => b.id === busId)
 
+  const currentMonthIST = getCurrentMonthIST()
+  const [selectedMonth, setSelectedMonth] = useState(currentMonthIST)
   const [loading, setLoading] = useState(true)
   const [monthSheets, setMonthSheets] = useState<DailySheetComputed[]>([])
   const [recentSheets, setRecentSheets] = useState<DailySheetComputed[]>([])
@@ -28,7 +32,7 @@ export function BusDashboardPage() {
   const loadDashboard = useCallback(async () => {
     if (!busId) return
     setLoading(true)
-    const { start, end } = getMonthDateBounds(getCurrentMonthIST())
+    const { start, end } = getMonthDateBounds(selectedMonth)
 
     const [monthRes, recentRes, insRes] = await Promise.all([
       supabase
@@ -56,7 +60,7 @@ export function BusDashboardPage() {
     setRecentSheets((recentRes.data ?? []) as DailySheetComputed[])
     setLatestInsurance((insRes.data as BusInsurance | null) ?? null)
     setLoading(false)
-  }, [busId])
+  }, [busId, selectedMonth])
 
   useEffect(() => {
     void loadDashboard()
@@ -64,19 +68,15 @@ export function BusDashboardPage() {
 
   useRealtimeRefresh(`dashboard-${busId ?? 'none'}`, Boolean(busId), loadDashboard)
 
-  const monthStats = useMemo(() => {
-    return monthSheets.reduce(
-      (acc, s) => {
-        acc.collection += Number(s.collection) || 0
-        acc.expense += Number(s.expense) || 0
-        acc.balance += Number(s.balance) || 0
-        return acc
-      },
-      { collection: 0, expense: 0, balance: 0 }
-    )
-  }, [monthSheets])
-
   const today = getTodayIST()
+  const monthBalance = useMemo(
+    () => monthSheets.reduce((sum, s) => sum + (Number(s.balance) || 0), 0),
+    [monthSheets]
+  )
+  const calendarSummary = useMemo(
+    () => buildMonthCalendar(selectedMonth, monthSheets, today),
+    [monthSheets, selectedMonth, today]
+  )
   const insuranceDiff = latestInsurance
     ? daysBetween(today, latestInsurance.expiry_date)
     : null
@@ -121,44 +121,61 @@ export function BusDashboardPage() {
         </div>
       ) : (
         <>
-          <div className="stat-band grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#51584a]">
+          <div className="stat-band grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#51584a]">
             <div className="p-4 sm:p-5">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#b2b5a8]">
-                This Month Collection
-              </p>
-              <p className="font-editorial text-2xl sm:text-3xl tabular-nums text-[#eee9df] mt-1.5">
-                {formatINR(monthStats.collection)}
-              </p>
-            </div>
-            <div className="p-4 sm:p-5 stat-band-cell">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#b2b5a8]">
-                This Month Expense
-              </p>
-              <p className="font-editorial text-2xl sm:text-3xl tabular-nums text-[#eee9df] mt-1.5">
-                {formatINR(monthStats.expense)}
-              </p>
-            </div>
-            <div className="p-4 sm:p-5 stat-band-cell">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#b2b5a8]">
-                This Month Balance
+                {selectedMonth === currentMonthIST
+                  ? 'This Month Balance'
+                  : `${formatMonthHeading(selectedMonth)} Balance`}
               </p>
               <p
                 className={`font-editorial text-2xl sm:text-3xl tabular-nums mt-1.5 ${
-                  monthStats.balance < 0 ? 'text-[#d8c4b1]' : 'text-[#d8dccb]'
+                  monthBalance < 0 ? 'text-[#d8c4b1]' : 'text-[#d8dccb]'
                 }`}
               >
-                {formatINR(monthStats.balance)}
+                {formatINR(monthBalance)}
               </p>
             </div>
             <div className="p-4 sm:p-5 stat-band-cell">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#b2b5a8]">
-                Days Logged
+                Days Marked
               </p>
               <p className="font-editorial text-2xl sm:text-3xl tabular-nums text-[#eee9df] mt-1.5">
-                {monthSheets.length}
+                {calendarSummary.markedDays}
+                <span className="text-sm text-[#b2b5a8] ml-1.5">
+                  / {calendarSummary.daysInMonth}
+                </span>
+              </p>
+            </div>
+            <div className="p-4 sm:p-5 stat-band-cell">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#b2b5a8]">
+                {calendarSummary.isMonthEnded ? 'Bus Did Not Run' : 'Unmarked Past Days'}
+              </p>
+              <p
+                className={`font-editorial text-2xl sm:text-3xl tabular-nums mt-1.5 ${
+                  (calendarSummary.isMonthEnded
+                    ? calendarSummary.notRunDays
+                    : calendarSummary.unmarkedPastDays) > 0
+                    ? 'text-[#d8c4b1]'
+                    : 'text-[#d8dccb]'
+                }`}
+              >
+                {calendarSummary.isMonthEnded
+                  ? calendarSummary.notRunDays
+                  : calendarSummary.unmarkedPastDays}
               </p>
             </div>
           </div>
+
+          {busId && (
+            <MonthlySheetCalendar
+              busId={busId}
+              yearMonth={selectedMonth}
+              sheets={monthSheets}
+              canSwitchMonth
+              onChangeMonth={setSelectedMonth}
+            />
+          )}
 
           {/* Needs Attention (Insurance alerts) */}
           {insuranceDiff !== null && insuranceDiff <= 30 && (
@@ -225,9 +242,7 @@ export function BusDashboardPage() {
                       >
                         {formatINR(Number(s.balance))}
                       </p>
-                      <p className="text-[11px] text-slate-500">
-                        Coll {formatINR(Number(s.collection))} · Exp {formatINR(Number(s.expense))}
-                      </p>
+                      <p className="text-[11px] text-slate-500">Balance</p>
                     </div>
                   </Link>
                 ))}
