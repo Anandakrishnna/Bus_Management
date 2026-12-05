@@ -348,10 +348,10 @@ export function BusGridPage() {
                     <div className="space-y-1.5">
                       {summary.taxAlert && (
                         <div
-                          className={`flex items-center gap-1.5 text-[11px] font-medium px-2 py-1 rounded ${
+                          className={`flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1.5 border ${
                             summary.taxAlert.overdue
-                              ? 'bg-red-50 text-red-700'
-                              : 'bg-amber-50 text-amber-800'
+                              ? 'bg-[#f3dfd8] border-[#d4a392] text-[#823c23]'
+                              : 'bg-[#efe2d4] border-[#c4a78c] text-[#87472e]'
                           }`}
                         >
                           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -360,10 +360,10 @@ export function BusGridPage() {
                       )}
                       {summary.insuranceAlert && (
                         <div
-                          className={`flex items-center gap-1.5 text-[11px] font-medium px-2 py-1 rounded ${
+                          className={`flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1.5 border ${
                             summary.insuranceAlert.expired
-                              ? 'bg-red-50 text-red-700'
-                              : 'bg-amber-50 text-amber-800'
+                              ? 'bg-[#f3dfd8] border-[#d4a392] text-[#823c23]'
+                              : 'bg-[#efe2d4] border-[#c4a78c] text-[#87472e]'
                           }`}
                         >
                           <ShieldAlert className="h-3.5 w-3.5 shrink-0" />

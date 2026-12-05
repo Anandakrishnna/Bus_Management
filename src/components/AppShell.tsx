@@ -298,8 +298,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 lg:pl-64 pb-20 lg:pb-8">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6">{children}</div>
+      <main className="flex-1 lg:pl-64 pb-24 lg:pb-8">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-6">{children}</div>
       </main>
 
       {/* Mobile Bottom Nav (<1024px) */}

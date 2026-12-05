@@ -35,6 +35,7 @@
   --color-red-800: #692e19;
 
   /* Sharp 0px Editorial Geometry */
+  --radius: 0px;
   --radius-xs: 0px;
   --radius-sm: 0px;
   --radius-md: 0px;
