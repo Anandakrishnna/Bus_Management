@@ -174,7 +174,7 @@ export function BusGridPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 border-b border-[#c9c7b9] pb-4">
         <div>
-          <p className="eyebrow mb-1">Fleet Archive · Directory</p>
+          <p className="eyebrow mb-1">Bus Directory</p>
           <h1 className="font-editorial text-3xl text-[#252923] tracking-tight">My Buses</h1>
           <p className="text-sm text-[#62655c] mt-1">
             Select a bus to open its workspace, or register a new bus.

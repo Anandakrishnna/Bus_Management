@@ -113,7 +113,7 @@ export function LoginPage() {
               </h1>
               <p className="mt-1 flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-[#62655c]">
                 <span className="live-dot" aria-hidden="true" />
-                Fleet Operations Archive
+                Bus Operations &amp; Accounts
               </p>
             </div>
           </div>

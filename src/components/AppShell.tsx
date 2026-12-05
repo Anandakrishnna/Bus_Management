@@ -68,7 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </span>
               <span className="mt-1 flex items-center gap-1.5 text-[8px] font-semibold uppercase tracking-[0.16em] text-[#62655c]">
                 <span className="live-dot" aria-hidden="true" />
-                Fleet Ledger
+                Bus Ledger
               </span>
             </span>
           </Link>
@@ -139,7 +139,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               }
             >
               <FileSpreadsheet className="h-4 w-4 shrink-0" />
-              <span>Fleet Reports</span>
+              <span>All Bus Reports</span>
             </NavLink>
           )}
 
@@ -253,7 +253,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
                 >
                   <FileSpreadsheet className="h-4 w-4" />
-                  <span>Fleet Reports</span>
+                  <span>All Bus Reports</span>
                 </NavLink>
               )}
               {busNavItems.map((item) => {

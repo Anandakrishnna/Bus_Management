@@ -1,7 +1,7 @@
 {
   "name": "Manager — Bus Business Operations",
   "short_name": "Manager",
-  "description": "Multi-bus daily collection sheets, quarterly tax, insurance, tyre, mechanical & fleet profitability workspace.",
+  "description": "Multi-bus daily collection sheets, quarterly tax, insurance, tyre, mechanical & business profitability workspace.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
