@@ -1,12 +1,28 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
-import { ChevronDown, ChevronRight, Disc, History, Pencil, Plus, RotateCw, Trash2 } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  ChevronDown,
+  ChevronRight,
+  Disc,
+  History,
+  Pencil,
+  Plus,
+  RotateCw,
+  Trash2,
+} from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
 import { useRealtimeRefresh } from '../lib/useRealtimeRefresh'
-import type { BusTyre, BusTyreCase } from '../types/database'
+import type { BusTyre, BusTyreCase, BusTyrePosition } from '../types/database'
 import { formatDisplayDate, formatINR, getTodayIST } from '../lib/format'
-import { computeTyreLifecycle, formatTyreDuration, isResoleCase } from '../lib/tyreLifecycle'
+import {
+  computeTyreLifecycle,
+  computeTyrePositionHistory,
+  formatTyreDuration,
+  isResoleCase,
+  STANDARD_TYRE_POSITIONS,
+} from '../lib/tyreLifecycle'
 import { ConfirmModal, EmptyState, StatCard, WarningBanner } from '../components/ui'
 
 export function TyresPage() {
@@ -17,6 +33,7 @@ export function TyresPage() {
 
   const [tyres, setTyres] = useState<BusTyre[]>([])
   const [casesByTyre, setCasesByTyre] = useState<Record<string, BusTyreCase[]>>({})
+  const [positionsByTyre, setPositionsByTyre] = useState<Record<string, BusTyrePosition[]>>({})
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({})
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -51,6 +68,19 @@ export function TyresPage() {
   const [editCaseNotes, setEditCaseNotes] = useState('')
   const [savingCaseEdit, setSavingCaseEdit] = useState(false)
 
+  // Change Position form
+  const [positionTarget, setPositionTarget] = useState<BusTyre | null>(null)
+  const [newPosLabel, setNewPosLabel] = useState('')
+  const [posChangeDate, setPosChangeDate] = useState(todayIST)
+  const [posChangeNotes, setPosChangeNotes] = useState('')
+  const [savingPosition, setSavingPosition] = useState(false)
+
+  // Inline Edit Position entry
+  const [editingPos, setEditingPos] = useState<BusTyrePosition | null>(null)
+  const [editPosDate, setEditPosDate] = useState('')
+  const [editPosNotes, setEditPosNotes] = useState('')
+  const [savingPosEdit, setSavingPosEdit] = useState(false)
+
   // Delete confirmation
   const [tyreToDelete, setTyreToDelete] = useState<BusTyre | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -60,7 +90,7 @@ export function TyresPage() {
     setLoading(true)
     setErrorMsg(null)
     try {
-      const [tyresRes, casesRes] = await Promise.all([
+      const [tyresRes, casesRes, positionsRes] = await Promise.all([
         supabase
           .from('bus_tyres')
           .select('*')
@@ -71,10 +101,20 @@ export function TyresPage() {
           .select('*')
           .eq('bus_id', busId)
           .order('case_number', { ascending: true }),
+        supabase
+          .from('bus_tyre_positions')
+          .select('*')
+          .eq('bus_id', busId)
+          .order('changed_date', { ascending: true }),
       ])
 
-      if (tyresRes.error || casesRes.error) {
-        setErrorMsg(tyresRes.error?.message || casesRes.error?.message || 'Failed to load tyres.')
+      if (tyresRes.error || casesRes.error || positionsRes.error) {
+        setErrorMsg(
+          tyresRes.error?.message ||
+            casesRes.error?.message ||
+            positionsRes.error?.message ||
+            'Failed to load tyres.'
+        )
         return
       }
 
@@ -84,8 +124,15 @@ export function TyresPage() {
         grouped[c.tyre_id].push(c)
       }
 
+      const groupedPos: Record<string, BusTyrePosition[]> = {}
+      for (const p of (positionsRes.data ?? []) as BusTyrePosition[]) {
+        if (!groupedPos[p.tyre_id]) groupedPos[p.tyre_id] = []
+        groupedPos[p.tyre_id].push(p)
+      }
+
       setTyres((tyresRes.data ?? []) as BusTyre[])
       setCasesByTyre(grouped)
+      setPositionsByTyre(groupedPos)
     } finally {
       setLoading(false)
     }
@@ -104,6 +151,14 @@ export function TyresPage() {
     }
     return map
   }, [casesByTyre, todayIST, tyres])
+
+  const positionHistoryByTyre = useMemo(() => {
+    const map: Record<string, ReturnType<typeof computeTyrePositionHistory>> = {}
+    for (const tyre of tyres) {
+      map[tyre.id] = computeTyrePositionHistory(tyre, positionsByTyre[tyre.id] ?? [], todayIST)
+    }
+    return map
+  }, [positionsByTyre, todayIST, tyres])
 
   const stats = useMemo(() => {
     const totalTyres = tyres.length
@@ -129,7 +184,9 @@ export function TyresPage() {
     setInitialResoleNotes('')
     setShowTyreForm(true)
     setRetreadTarget(null)
+    setPositionTarget(null)
     setEditingCase(null)
+    setEditingPos(null)
     setErrorMsg(null)
   }
 
@@ -143,7 +200,9 @@ export function TyresPage() {
     setHasInitialResole(false)
     setShowTyreForm(true)
     setRetreadTarget(null)
+    setPositionTarget(null)
     setEditingCase(null)
+    setEditingPos(null)
     setErrorMsg(null)
   }
 
@@ -258,6 +317,18 @@ export function TyresPage() {
           return
         }
 
+        const { error: posErr } = await supabase.from('bus_tyre_positions').insert({
+          tyre_id: inserted.id,
+          bus_id: busId,
+          position_label: positionLabel.trim(),
+          changed_date: purchaseDate || todayIST,
+          notes: 'Initial fitment position',
+        })
+        if (posErr) {
+          setErrorMsg(posErr.message)
+          return
+        }
+
         if (hasInitialResole) {
           setExpandedIds((prev) => ({ ...prev, [inserted.id]: true }))
           setToastMsg(`Added tyre ${positionLabel.trim()} with 1st Resole (${formatINR(parsedResoleAmt)}).`)
@@ -281,8 +352,114 @@ export function TyresPage() {
     setCaseSerial(tyre.serial_number ?? '')
     setCaseNotes('')
     setShowTyreForm(false)
+    setPositionTarget(null)
     setEditingCase(null)
+    setEditingPos(null)
     setErrorMsg(null)
+  }
+
+  const openPositionModal = (tyre: BusTyre) => {
+    setPositionTarget(tyre)
+    setNewPosLabel('')
+    setPosChangeDate(todayIST)
+    setPosChangeNotes('')
+    setShowTyreForm(false)
+    setRetreadTarget(null)
+    setEditingCase(null)
+    setEditingPos(null)
+    setErrorMsg(null)
+  }
+
+  const handleChangePosition = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!busId || !positionTarget) return
+    const trimmedNewPos = newPosLabel.trim()
+    if (!trimmedNewPos) return
+    setErrorMsg(null)
+    setToastMsg(null)
+
+    if (trimmedNewPos.toLowerCase() === positionTarget.position_label.trim().toLowerCase()) {
+      setErrorMsg('Choose a different wheel position than the current one.')
+      return
+    }
+
+    setSavingPosition(true)
+    try {
+      const existingPos = positionsByTyre[positionTarget.id] ?? []
+      if (existingPos.length === 0) {
+        const { error: seedPosErr } = await supabase.from('bus_tyre_positions').insert({
+          tyre_id: positionTarget.id,
+          bus_id: busId,
+          position_label: positionTarget.position_label,
+          changed_date: positionTarget.purchase_date || todayIST,
+          notes: 'Prior position record',
+        })
+        if (seedPosErr) {
+          setErrorMsg(seedPosErr.message)
+          return
+        }
+      }
+
+      const { error: insertPosErr } = await supabase.from('bus_tyre_positions').insert({
+        tyre_id: positionTarget.id,
+        bus_id: busId,
+        position_label: trimmedNewPos,
+        changed_date: posChangeDate || todayIST,
+        notes: posChangeNotes.trim() || null,
+      })
+      if (insertPosErr) {
+        setErrorMsg(insertPosErr.message)
+        return
+      }
+
+      const { error: updTyreErr } = await supabase
+        .from('bus_tyres')
+        .update({ position_label: trimmedNewPos })
+        .eq('id', positionTarget.id)
+      if (updTyreErr) {
+        setErrorMsg(updTyreErr.message)
+        return
+      }
+
+      setExpandedIds((prev) => ({ ...prev, [positionTarget.id]: true }))
+      setToastMsg(`Moved tyre from ${positionTarget.position_label} to ${trimmedNewPos}.`)
+      setPositionTarget(null)
+      await loadTyres()
+    } finally {
+      setSavingPosition(false)
+    }
+  }
+
+  const openEditPosModal = (p: BusTyrePosition) => {
+    setEditingPos(p)
+    setEditPosDate(p.changed_date)
+    setEditPosNotes(p.notes ?? '')
+    setErrorMsg(null)
+  }
+
+  const handleSavePosEdit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!editingPos) return
+    setErrorMsg(null)
+    setSavingPosEdit(true)
+    try {
+      const { error } = await supabase
+        .from('bus_tyre_positions')
+        .update({
+          changed_date: editPosDate,
+          notes: editPosNotes.trim() || null,
+        })
+        .eq('id', editingPos.id)
+      if (error) {
+        setErrorMsg(error.message)
+        return
+      }
+      setEditingPos(null)
+      setToastMsg(`Updated position record (${editingPos.position_label}).`)
+      await loadTyres()
+    } finally {
+      setSavingPosEdit(false)
+    }
   }
 
   const handleLogNewCase = async (e: FormEvent) => {
@@ -463,6 +640,12 @@ export function TyresPage() {
         <StatCard label="Total Tyre Life Spend" value={formatINR(stats.totalLifetimeSpend)} />
       </div>
 
+      <datalist id="bus-tyre-positions">
+        {STANDARD_TYRE_POSITIONS.map((pos) => (
+          <option key={pos} value={pos} />
+        ))}
+      </datalist>
+
       {/* Add / Edit Tyre Form */}
       {showTyreForm && (
         <form
@@ -481,6 +664,7 @@ export function TyresPage() {
               <input
                 id="tyre-pos"
                 type="text"
+                list="bus-tyre-positions"
                 required
                 value={positionLabel}
                 onChange={(e) => setPositionLabel(e.target.value)}
@@ -627,6 +811,118 @@ export function TyresPage() {
         </form>
       )}
 
+      {/* Change Position Form */}
+      {positionTarget && (
+        <form
+          onSubmit={handleChangePosition}
+          className="bg-white border border-slate-900 rounded-lg p-5 space-y-4 shadow-xs"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">
+                Change Position — Currently {positionTarget.position_label}
+                {positionTarget.serial_number ? ` (#${positionTarget.serial_number})` : ''}
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Logs the wheel rotation date so time run on each position stays preserved in tyre history.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPositionTarget(null)}
+              className="text-xs text-slate-500 hover:text-slate-900 underline cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label htmlFor="new-tyre-pos" className="block text-xs font-medium text-slate-700 mb-1">
+                New Position *
+              </label>
+              <input
+                id="new-tyre-pos"
+                type="text"
+                list="bus-tyre-positions"
+                required
+                value={newPosLabel}
+                onChange={(e) => setNewPosLabel(e.target.value)}
+                placeholder="e.g. Rear Left Inner"
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="pos-change-date" className="block text-xs font-medium text-slate-700 mb-1">
+                Position Change Date *
+              </label>
+              <input
+                id="pos-change-date"
+                type="date"
+                required
+                value={posChangeDate}
+                onChange={(e) => setPosChangeDate(e.target.value)}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="pos-change-notes" className="block text-xs font-medium text-slate-700 mb-1">
+                Rotation Notes (optional)
+              </label>
+              <input
+                id="pos-change-notes"
+                type="text"
+                value={posChangeNotes}
+                onChange={(e) => setPosChangeNotes(e.target.value)}
+                placeholder="e.g. Rotated for even wear"
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {STANDARD_TYRE_POSITIONS.map((pos) => {
+              const isSameAsCurrent =
+                pos.toLowerCase() === positionTarget.position_label.trim().toLowerCase()
+              const isSelected = pos.toLowerCase() === newPosLabel.trim().toLowerCase()
+              return (
+                <button
+                  key={pos}
+                  type="button"
+                  disabled={isSameAsCurrent}
+                  onClick={() => setNewPosLabel(pos)}
+                  className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                    isSelected
+                      ? 'border-slate-900 bg-slate-900 text-white'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  {pos}
+                  {isSameAsCurrent ? ' (Current)' : ''}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setPositionTarget(null)}
+              className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingPosition}
+              className="rounded-md bg-slate-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+            >
+              {savingPosition ? 'Saving…' : 'Save Position Change'}
+            </button>
+          </div>
+        </form>
+      )}
+
       {/* Add Resole / New Case Form */}
       {retreadTarget && (
         <form
@@ -748,7 +1044,9 @@ export function TyresPage() {
         <div className="space-y-3">
           {tyres.map((tyre) => {
             const history = casesByTyre[tyre.id] ?? []
+            const posRecords = positionsByTyre[tyre.id] ?? []
             const lifecycle = lifecyclesByTyre[tyre.id]
+            const posHistory = positionHistoryByTyre[tyre.id]
             const isExpanded = Boolean(expandedIds[tyre.id])
             return (
               <div
@@ -798,6 +1096,14 @@ export function TyresPage() {
                   <div className="flex items-center gap-2 flex-wrap">
                     <button
                       type="button"
+                      onClick={() => openPositionModal(tyre)}
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <ArrowLeftRight className="h-3.5 w-3.5" />
+                      <span>Change Position</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => openRetreadModal(tyre)}
                       className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 cursor-pointer"
                     >
@@ -841,7 +1147,7 @@ export function TyresPage() {
                 </div>
 
                 {/* Whole-life summary strip */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-md bg-slate-50 border border-slate-100 px-3 py-2 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 rounded-md bg-slate-50 border border-slate-100 px-3 py-2 text-xs">
                   <div>
                     <p className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
                       Total Life
@@ -849,6 +1155,16 @@ export function TyresPage() {
                     <p className="font-semibold text-slate-900 tabular-nums mt-0.5">
                       {lifecycle.totalAgeDays !== null
                         ? `${formatTyreDuration(lifecycle.totalAgeDays)} (${lifecycle.totalAgeDays}d)`
+                        : '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+                      Current Position
+                    </p>
+                    <p className="font-semibold text-slate-900 tabular-nums mt-0.5">
+                      {posHistory.currentPositionDays !== null
+                        ? `${formatTyreDuration(posHistory.currentPositionDays)} (${posHistory.currentPositionDays}d)`
                         : '—'}
                     </p>
                   </div>
@@ -881,7 +1197,147 @@ export function TyresPage() {
                 </div>
 
                 {isExpanded && (
-                  <div className="border-t border-slate-100 pt-3 space-y-2">
+                  <div className="border-t border-slate-100 pt-3 space-y-4">
+                    {/* Time Run by Position */}
+                    <div className="space-y-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        Time Run by Position ({posHistory.durationsByPosition.length}{' '}
+                        {posHistory.durationsByPosition.length === 1 ? 'position' : 'positions'})
+                      </p>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        {posHistory.durationsByPosition.map((d) => (
+                          <div
+                            key={d.positionLabel}
+                            className="rounded-md border border-slate-200 bg-white px-3 py-2 text-xs space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-slate-900 truncate">
+                                {d.positionLabel}
+                              </span>
+                              <span className="text-[11px] font-medium text-slate-700 tabular-nums shrink-0">
+                                {formatTyreDuration(d.totalDays)} ({d.totalDays}d)
+                              </span>
+                            </div>
+                            <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${
+                                  d.isCurrent ? 'bg-slate-900' : 'bg-slate-400'
+                                }`}
+                                style={{ width: `${Math.min(100, Math.max(4, d.sharePercent))}%` }}
+                              />
+                            </div>
+                            <div className="flex items-center justify-between text-[10px] text-slate-500">
+                              <span>
+                                {d.isCurrent ? 'Current position' : 'Previous position'}
+                                {d.stintsCount > 1 ? ` · ${d.stintsCount} stints` : ''}
+                              </span>
+                              <span className="tabular-nums">{d.sharePercent}% of life</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        {posHistory.intervals.map((iv, idx) => {
+                          const rawPos = iv.id ? posRecords.find((p) => p.id === iv.id) : undefined
+                          const isEditingThisPos = Boolean(
+                            rawPos && editingPos && editingPos.id === rawPos.id
+                          )
+                          return (
+                            <div
+                              key={iv.id ?? `synth-pos-${idx}`}
+                              className="rounded-md bg-slate-50 border border-slate-100 px-3 py-1.5 text-xs space-y-2"
+                            >
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-semibold text-slate-900">
+                                    {iv.positionLabel}
+                                  </span>
+                                  <span className="text-slate-600">
+                                    {iv.startDate ? formatDisplayDate(iv.startDate) : 'Date not set'} →{' '}
+                                    {iv.endDate ? formatDisplayDate(iv.endDate) : 'Present'}
+                                  </span>
+                                  {iv.durationDays !== null && (
+                                    <span className="text-[11px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700 tabular-nums">
+                                      {iv.isCurrent
+                                        ? `Current · ${formatTyreDuration(iv.durationDays)} (${iv.durationDays}d)`
+                                        : `Ran ${formatTyreDuration(iv.durationDays)} (${iv.durationDays}d)`}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-slate-600">{iv.notes || '—'}</span>
+                                  {rawPos && (
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditPosModal(rawPos)}
+                                      aria-label={`Edit position ${iv.positionLabel}`}
+                                      className="text-slate-500 hover:text-slate-900 cursor-pointer"
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              {isEditingThisPos && (
+                                <form
+                                  onSubmit={handleSavePosEdit}
+                                  className="border-t border-slate-200 pt-2 grid grid-cols-1 sm:grid-cols-3 gap-2 items-end"
+                                >
+                                  <div>
+                                    <label className="block text-[11px] font-medium text-slate-700 mb-0.5">
+                                      Change Date
+                                    </label>
+                                    <input
+                                      type="date"
+                                      required
+                                      value={editPosDate}
+                                      onChange={(e) => setEditPosDate(e.target.value)}
+                                      className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-medium text-slate-700 mb-0.5">
+                                      Notes
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={editPosNotes}
+                                      onChange={(e) => setEditPosNotes(e.target.value)}
+                                      className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                                    />
+                                  </div>
+                                  <div className="flex gap-1.5 justify-end">
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingPos(null)}
+                                      className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-700 cursor-pointer"
+                                    >
+                                      Cancel
+                                    </button>
+                                    <button
+                                      type="submit"
+                                      disabled={savingPosEdit}
+                                      className="rounded bg-slate-900 px-2.5 py-1 text-xs font-medium text-white disabled:opacity-50 cursor-pointer"
+                                    >
+                                      {savingPosEdit ? 'Saving…' : 'Save'}
+                                    </button>
+                                  </div>
+                                </form>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Tread & Resole Life Stages */}
+                    <div className="space-y-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        Tread &amp; Resole Life Stages
+                      </p>
                     {lifecycle.stages.map((stage) => {
                       const rawCase = stage.id ? history.find((h) => h.id === stage.id) : undefined
                       const isEditingThisCase = Boolean(
@@ -999,10 +1455,12 @@ export function TyresPage() {
                     })}
                     <p className="text-[11px] text-slate-500 pt-1">
                       Whole Life Summary: {lifecycle.stages.length} stage(s) · {lifecycle.resoleCount}{' '}
-                      resole(s) · Total age{' '}
-                      {lifecycle.totalAgeDays !== null ? `${lifecycle.totalAgeDays} days` : '—'} ·
+                      resole(s) · {posHistory.durationsByPosition.length}{' '}
+                      {posHistory.durationsByPosition.length === 1 ? 'position' : 'positions'} · Total
+                      age {lifecycle.totalAgeDays !== null ? `${lifecycle.totalAgeDays} days` : '—'} ·
                       Total spend {formatINR(lifecycle.totalLifecycleCost)}
                     </p>
+                    </div>
                   </div>
                 )}
               </div>

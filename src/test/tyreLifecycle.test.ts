@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { computeTyreLifecycle, formatTyreDuration } from '../lib/tyreLifecycle'
-import type { BusTyre, BusTyreCase } from '../types/database'
+import {
+  computeTyreLifecycle,
+  computeTyrePositionHistory,
+  formatTyreDuration,
+} from '../lib/tyreLifecycle'
+import type { BusTyre, BusTyreCase, BusTyrePosition } from '../types/database'
 
 describe('tyreLifecycle', () => {
   it('computes stage durations, resole counts, and whole-life spend across multiple resoles', () => {
@@ -82,5 +86,64 @@ describe('tyreLifecycle', () => {
     expect(formatTyreDuration(18)).toBe('18d')
     expect(formatTyreDuration(125)).toBe('4m 5d')
     expect(formatTyreDuration(400)).toBe('1y 1m')
+  })
+
+  it('computes chronological intervals and aggregates total time per position across rotations', () => {
+    const tyre: Pick<BusTyre, 'position_label' | 'purchase_date' | 'created_at'> = {
+      position_label: 'Front Left',
+      purchase_date: '2026-01-01',
+      created_at: '2026-01-01T00:00:00Z',
+    }
+    const positions: BusTyrePosition[] = [
+      {
+        id: 'p1',
+        tyre_id: 't1',
+        bus_id: 'b1',
+        position_label: 'Front Left',
+        changed_date: '2026-01-01',
+        notes: 'Initial fitment',
+        created_at: '2026-01-01T00:00:00Z',
+      },
+      {
+        id: 'p2',
+        tyre_id: 't1',
+        bus_id: 'b1',
+        position_label: 'Rear Left Inner',
+        changed_date: '2026-05-01',
+        notes: 'Rotated to rear',
+        created_at: '2026-05-01T00:00:00Z',
+      },
+      {
+        id: 'p3',
+        tyre_id: 't1',
+        bus_id: 'b1',
+        position_label: 'Front Left',
+        changed_date: '2026-09-01',
+        notes: 'Moved back to front after resole',
+        created_at: '2026-09-01T00:00:00Z',
+      },
+    ]
+
+    const posHistory = computeTyrePositionHistory(tyre, positions, '2026-12-05')
+    expect(posHistory.currentPositionDays).toBe(95) // Sep 1 -> Dec 5
+    expect(posHistory.intervals).toHaveLength(3)
+    expect(posHistory.intervals[0].durationDays).toBe(120) // Jan 1 -> May 1
+    expect(posHistory.intervals[1].durationDays).toBe(123) // May 1 -> Sep 1
+    expect(posHistory.intervals[2].durationDays).toBe(95) // Sep 1 -> Dec 5
+    expect(posHistory.intervals[2].isCurrent).toBe(true)
+
+    expect(posHistory.durationsByPosition).toHaveLength(2)
+    expect(posHistory.durationsByPosition[0]).toMatchObject({
+      positionLabel: 'Front Left',
+      totalDays: 215, // 120 + 95
+      stintsCount: 2,
+      isCurrent: true,
+    })
+    expect(posHistory.durationsByPosition[1]).toMatchObject({
+      positionLabel: 'Rear Left Inner',
+      totalDays: 123,
+      stintsCount: 1,
+      isCurrent: false,
+    })
   })
 })

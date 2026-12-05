@@ -68,6 +68,15 @@ interface MockDb {
     notes: string | null
     created_at: string
   }>
+  bus_tyre_positions: Array<{
+    id: string
+    tyre_id: string
+    bus_id: string
+    position_label: string
+    changed_date: string
+    notes: string | null
+    created_at: string
+  }>
   mechanical_works: Array<Record<string, unknown>>
   non_mechanical_labor: Array<Record<string, unknown>>
   app_admins: Array<{ user_id: string; created_at: string }>
@@ -238,6 +247,17 @@ function createInitialDb(): MockDb {
         amount: 0,
         serial_number: 'MRF-1001',
         notes: 'Original fitment',
+        created_at: '2026-01-15T00:00:00Z',
+      },
+    ],
+    bus_tyre_positions: [
+      {
+        id: 'pos-1',
+        tyre_id: 'tyre-1',
+        bus_id: 'bus-1',
+        position_label: 'Front Left',
+        changed_date: '2026-01-15',
+        notes: 'Initial fitment position',
         created_at: '2026-01-15T00:00:00Z',
       },
     ],
@@ -584,6 +604,8 @@ async function attachMockSupabase(page: Page, db: MockDb, activeUserId: string) 
         source = db.bus_tyres.filter((r) => ownedIds.has(r.bus_id))
       } else if (table === 'bus_tyre_cases') {
         source = db.bus_tyre_cases.filter((r) => ownedIds.has(r.bus_id))
+      } else if (table === 'bus_tyre_positions') {
+        source = db.bus_tyre_positions.filter((r) => ownedIds.has(r.bus_id))
       } else if (table === 'mechanical_works') {
         source = db.mechanical_works.filter((r) => ownedIds.has(String(r.bus_id)))
       } else if (table === 'non_mechanical_labor') {
@@ -723,7 +745,7 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
     await page.getByRole('button', { name: /save tax record/i }).click()
     await expect(page.getByText('₹15,000').first()).toBeVisible()
 
-    // AT-8: Tyre resole with date & amount preserves prior life history
+    // AT-8: Tyre resole & position change preserve prior life history and time run by position
     await page.getByRole('link', { name: 'Tyres', exact: true }).click()
     await page.getByRole('button', { name: /add resole/i }).click()
     await page.getByLabel(/resole amount/i).fill('2500')
@@ -732,6 +754,14 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
     await expect(page.getByText('Case 2', { exact: true }).first()).toBeVisible()
     await expect(page.getByText('Original fitment', { exact: true })).toBeVisible()
     await expect(page.getByText(/Whole Life Summary:/i)).toBeVisible()
+
+    // Rotate tyre to Rear Left Inner and verify Time Run by Position
+    await page.getByRole('button', { name: /change position/i }).click()
+    await page.getByLabel(/new position/i).fill('Rear Left Inner')
+    await page.getByLabel(/position change date/i).fill('2026-06-15')
+    await page.getByRole('button', { name: /save position change/i }).click()
+    await expect(page.getByText('Rear Left Inner', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText(/Time Run by Position \(2 positions\)/i)).toBeVisible()
 
     // AT-9: Mechanical work computes part_cost + labor_cost
     await page.getByRole('link', { name: 'Mechanical', exact: true }).click()

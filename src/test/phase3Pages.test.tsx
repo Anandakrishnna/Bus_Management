@@ -230,6 +230,76 @@ describe('Phase 3 pages UI flows', () => {
     expect(screen.getByText(/Whole Life Summary:/i)).toBeInTheDocument()
   })
 
+  it('TyresPage records position changes and renders time run per position', async () => {
+    mockTableState.bus_tyres = [
+      {
+        id: 'tyre-1',
+        bus_id: 'bus-1',
+        position_label: 'Front Left',
+        purchase_date: '2026-01-10',
+        purchase_amount: 20000,
+        serial_number: 'MRF-101',
+        case_number: 1,
+        notes: 'Original',
+        created_at: '',
+        updated_at: '',
+      },
+    ]
+    mockTableState.bus_tyre_cases = []
+    mockTableState.bus_tyre_positions = [
+      {
+        id: 'pos-1',
+        tyre_id: 'tyre-1',
+        bus_id: 'bus-1',
+        position_label: 'Front Left',
+        changed_date: '2026-01-10',
+        notes: 'Initial fitment',
+        created_at: '2026-01-10T00:00:00Z',
+      },
+    ]
+
+    render(
+      <MemoryRouter initialEntries={['/buses/bus-1/tyres']}>
+        <Routes>
+          <Route path="/buses/:busId/tyres" element={<TyresPage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    const changePosBtn = await screen.findByRole('button', { name: /change position/i })
+    fireEvent.click(changePosBtn)
+
+    fireEvent.change(screen.getByLabelText(/new position/i), {
+      target: { value: 'Rear Left Inner' },
+    })
+    fireEvent.change(screen.getByLabelText(/position change date/i), {
+      target: { value: '2026-06-15' },
+    })
+    fireEvent.change(screen.getByLabelText(/rotation notes/i), {
+      target: { value: 'Mid-year axle rotation' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /save position change/i }))
+
+    await waitFor(() => {
+      expect(mockInsert).toHaveBeenCalledWith(
+        'bus_tyre_positions',
+        expect.objectContaining({
+          tyre_id: 'tyre-1',
+          position_label: 'Rear Left Inner',
+          changed_date: '2026-06-15',
+          notes: 'Mid-year axle rotation',
+        })
+      )
+      expect(mockUpdate).toHaveBeenCalledWith(
+        'bus_tyres',
+        'tyre-1',
+        expect.objectContaining({ position_label: 'Rear Left Inner' })
+      )
+    })
+
+    expect(screen.getByText(/Time Run by Position/i)).toBeInTheDocument()
+  })
+
   it('MechanicalPage computes part_cost + labor_cost live total', async () => {
     mockTableState.mechanical_works = [
       {

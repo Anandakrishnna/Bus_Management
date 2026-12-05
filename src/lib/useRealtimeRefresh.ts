@@ -50,6 +50,11 @@ export function useRealtimeRefresh(
       )
       .on(
         'postgres_changes',
+        { event: '*', schema: 'public', table: 'bus_tyre_positions' },
+        scheduleRefresh
+      )
+      .on(
+        'postgres_changes',
         { event: '*', schema: 'public', table: 'mechanical_works' },
         scheduleRefresh
       )

@@ -121,6 +121,16 @@ export interface BusTyreCase {
   created_at: string
 }
 
+export interface BusTyrePosition {
+  id: string
+  tyre_id: string
+  bus_id: string
+  position_label: string
+  changed_date: string
+  notes: string | null
+  created_at: string
+}
+
 export interface MechanicalWork {
   id: string
   bus_id: string

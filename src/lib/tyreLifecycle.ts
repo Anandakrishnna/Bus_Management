@@ -1,5 +1,39 @@
 import { daysBetween } from './format'
-import type { BusTyre, BusTyreCase, TyreCaseType } from '../types/database'
+import type { BusTyre, BusTyreCase, BusTyrePosition, TyreCaseType } from '../types/database'
+
+export const STANDARD_TYRE_POSITIONS = [
+  'Front Left',
+  'Front Right',
+  'Rear Left Outer',
+  'Rear Left Inner',
+  'Rear Right Outer',
+  'Rear Right Inner',
+  'Stepney / Spare',
+] as const
+
+export interface TyrePositionInterval {
+  id: string | null
+  positionLabel: string
+  startDate: string | null
+  endDate: string | null
+  durationDays: number | null
+  isCurrent: boolean
+  notes: string | null
+}
+
+export interface TyrePositionDurationSummary {
+  positionLabel: string
+  totalDays: number
+  stintsCount: number
+  isCurrent: boolean
+  sharePercent: number
+}
+
+export interface TyrePositionHistorySummary {
+  currentPositionDays: number | null
+  intervals: TyrePositionInterval[]
+  durationsByPosition: TyrePositionDurationSummary[]
+}
 
 export interface TyreLifecycleStage {
   id: string | null
@@ -149,5 +183,98 @@ export function computeTyreLifecycle(
     resoleCostTotal,
     totalLifecycleCost,
     stages,
+  }
+}
+
+export function computeTyrePositionHistory(
+  tyre: Pick<BusTyre, 'position_label' | 'purchase_date' | 'created_at'>,
+  positions: BusTyrePosition[],
+  todayIST: string
+): TyrePositionHistorySummary {
+  const sorted = [...positions].sort(
+    (a, b) => a.changed_date.localeCompare(b.changed_date) || a.created_at.localeCompare(b.created_at)
+  )
+
+  const intervals: TyrePositionInterval[] = []
+  if (sorted.length === 0) {
+    const fallbackStart = tyre.purchase_date ?? (tyre.created_at ? tyre.created_at.slice(0, 10) : null)
+    const durationDays =
+      fallbackStart && /^\d{4}-\d{2}-\d{2}$/.test(fallbackStart)
+        ? Math.max(0, daysBetween(fallbackStart, todayIST))
+        : null
+    intervals.push({
+      id: null,
+      positionLabel: tyre.position_label,
+      startDate: fallbackStart && /^\d{4}-\d{2}-\d{2}$/.test(fallbackStart) ? fallbackStart : null,
+      endDate: null,
+      durationDays,
+      isCurrent: true,
+      notes: null,
+    })
+  } else {
+    for (let i = 0; i < sorted.length; i += 1) {
+      const curr = sorted[i]
+      const next = sorted[i + 1]
+      const isCurrent = i === sorted.length - 1
+      const endIso = next?.changed_date || todayIST
+      const durationDays = curr.changed_date
+        ? Math.max(0, daysBetween(curr.changed_date, endIso))
+        : null
+
+      intervals.push({
+        id: curr.id,
+        positionLabel: curr.position_label,
+        startDate: curr.changed_date,
+        endDate: next ? next.changed_date : null,
+        durationDays,
+        isCurrent,
+        notes: curr.notes,
+      })
+    }
+  }
+
+  const byPosition = new Map<
+    string,
+    { positionLabel: string; totalDays: number; stintsCount: number; isCurrent: boolean }
+  >()
+  let grandTotalDays = 0
+
+  for (const iv of intervals) {
+    const clean = iv.positionLabel.trim() || 'Unknown'
+    const key = clean.toLowerCase()
+    const days = iv.durationDays ?? 0
+    grandTotalDays += days
+
+    const existing = byPosition.get(key)
+    if (existing) {
+      existing.totalDays += days
+      existing.stintsCount += 1
+      if (iv.isCurrent) {
+        existing.isCurrent = true
+        existing.positionLabel = clean
+      }
+    } else {
+      byPosition.set(key, {
+        positionLabel: clean,
+        totalDays: days,
+        stintsCount: 1,
+        isCurrent: iv.isCurrent,
+      })
+    }
+  }
+
+  const durationsByPosition: TyrePositionDurationSummary[] = Array.from(byPosition.values())
+    .map((entry) => ({
+      ...entry,
+      sharePercent:
+        grandTotalDays > 0 ? Math.round((entry.totalDays / grandTotalDays) * 100) : entry.isCurrent ? 100 : 0,
+    }))
+    .sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent) || b.totalDays - a.totalDays)
+
+  const latest = intervals[intervals.length - 1]
+  return {
+    currentPositionDays: latest?.durationDays ?? null,
+    intervals,
+    durationsByPosition,
   }
 }
