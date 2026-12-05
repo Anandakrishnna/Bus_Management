@@ -34,7 +34,7 @@ export function MonthlySheetCalendar({
 
   const renderCellContent = (cell: CalendarDayCell) => {
     const isToday = cell.dateIso === todayIso
-    const baseBox = `min-h-[62px] sm:min-h-[72px] p-1.5 sm:p-2 border flex flex-col justify-between transition-colors ${
+    const baseBox = `min-h-[42px] sm:min-h-[46px] p-1 sm:p-1.5 border flex flex-col justify-between transition-colors ${
       isToday ? 'ring-2 ring-inset ring-[#252923]' : ''
     }`
 
@@ -44,24 +44,24 @@ export function MonthlySheetCalendar({
           key={cell.dateIso}
           to={`/buses/${busId}/sheets/${cell.sheet.id}`}
           aria-label={`${cell.dateIso}: Collection marked`}
+          title={`${cell.dateIso}: Marked (${formatINR(Number(cell.sheet.balance))})`}
           className={`${baseBox} bg-[#d8dccb] border-[#b5bfa3] hover:border-[#252923] text-[#252923]`}
         >
-          <div className="flex items-center justify-between gap-1">
-            <span className="font-editorial text-sm sm:text-base leading-none tabular-nums">
+          <div className="flex items-center justify-between gap-0.5">
+            <span className="font-editorial text-xs sm:text-sm leading-none tabular-nums">
               {cell.dayNumber}
             </span>
-            <Check className="h-3.5 w-3.5 text-[#3a4830] shrink-0" aria-hidden="true" />
+            <Check className="h-3 w-3 text-[#3a4830] shrink-0" aria-hidden="true" />
           </div>
-          <div className="mt-1">
-            <p className="text-[9px] font-semibold uppercase tracking-[0.08em] text-[#3a4830] truncate">
+          {showBalance ? (
+            <p className="text-[9px] font-medium tabular-nums text-[#252923] truncate leading-none">
+              {formatINR(Number(cell.sheet.balance))}
+            </p>
+          ) : (
+            <p className="text-[8px] font-semibold uppercase tracking-[0.06em] text-[#3a4830] truncate leading-none">
               Marked
             </p>
-            {showBalance && (
-              <p className="text-[10px] font-medium tabular-nums text-[#252923] truncate">
-                {formatINR(Number(cell.sheet.balance))}
-              </p>
-            )}
-          </div>
+          )}
         </Link>
       )
     }
@@ -75,13 +75,11 @@ export function MonthlySheetCalendar({
           title="No collection marked before month end — Bus did not run (click to log if needed)"
           className={`${baseBox} bg-[#efe2d4] border-[#d8c4b1] hover:border-[#9a4d32] text-[#692e19]`}
         >
-          <div className="flex items-center justify-between gap-1">
-            <span className="font-editorial text-sm sm:text-base leading-none tabular-nums">
-              {cell.dayNumber}
-            </span>
-          </div>
-          <p className="text-[9px] font-semibold uppercase tracking-[0.06em] text-[#823c23] leading-tight">
-            Did not run
+          <span className="font-editorial text-xs sm:text-sm leading-none tabular-nums">
+            {cell.dayNumber}
+          </span>
+          <p className="text-[8px] font-semibold uppercase tracking-[0.04em] text-[#823c23] truncate leading-none">
+            No run
           </p>
         </Link>
       )
@@ -93,10 +91,15 @@ export function MonthlySheetCalendar({
           key={cell.dateIso}
           to={`/buses/${busId}/sheets/new?date=${cell.dateIso}`}
           aria-label={`${cell.dateIso}: Collection not marked`}
+          title={
+            cell.status === 'today_pending'
+              ? 'Today — click to enter sheet'
+              : 'Not marked — click to enter sheet'
+          }
           className={`${baseBox} bg-[#f7f4ec] border-[#c9c7b9] hover:border-[#252923] text-[#252923]`}
         >
-          <div className="flex items-center justify-between gap-1">
-            <span className="font-editorial text-sm sm:text-base leading-none tabular-nums">
+          <div className="flex items-center justify-between gap-0.5">
+            <span className="font-editorial text-xs sm:text-sm leading-none tabular-nums">
               {cell.dayNumber}
             </span>
             <span
@@ -106,8 +109,8 @@ export function MonthlySheetCalendar({
               }`}
             />
           </div>
-          <p className="text-[9px] font-semibold uppercase tracking-[0.06em] text-[#62655c] leading-tight">
-            {cell.status === 'today_pending' ? 'Today' : 'Not marked'}
+          <p className="text-[8px] font-semibold uppercase tracking-[0.04em] text-[#62655c] truncate leading-none">
+            {cell.status === 'today_pending' ? 'Today' : 'Unmarked'}
           </p>
         </Link>
       )
@@ -119,7 +122,7 @@ export function MonthlySheetCalendar({
         aria-label={`${cell.dateIso}: Upcoming`}
         className={`${baseBox} bg-[#e5e0d3]/60 border-[#c9c7b9] text-[#7f8276] opacity-70`}
       >
-        <span className="font-editorial text-sm sm:text-base leading-none tabular-nums">
+        <span className="font-editorial text-xs sm:text-sm leading-none tabular-nums">
           {cell.dayNumber}
         </span>
       </div>
@@ -127,25 +130,25 @@ export function MonthlySheetCalendar({
   }
 
   return (
-    <div className="bg-[#f7f4ec] border border-[#c9c7b9] p-4 sm:p-5 space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#c9c7b9] pb-3">
+    <div className="bg-[#f7f4ec] border border-[#c9c7b9] p-3 sm:p-4 space-y-3 max-w-2xl">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-[#c9c7b9] pb-2.5">
         <div>
           <p className="eyebrow">Daily Collection Calendar</p>
-          <h2 className="font-editorial text-xl sm:text-2xl text-[#252923] tracking-tight">
+          <h2 className="font-editorial text-lg sm:text-xl text-[#252923] tracking-tight">
             {formatMonthHeading(yearMonth)}
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-medium px-2.5 py-1 border border-[#b5bfa3] bg-[#d8dccb] text-[#252923] tabular-nums">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[10px] font-medium px-2 py-0.5 border border-[#b5bfa3] bg-[#d8dccb] text-[#252923] tabular-nums">
             {summary.markedDays} Marked
           </span>
           {summary.isMonthEnded ? (
-            <span className="text-[11px] font-medium px-2.5 py-1 border border-[#d8c4b1] bg-[#efe2d4] text-[#823c23] tabular-nums">
+            <span className="text-[10px] font-medium px-2 py-0.5 border border-[#d8c4b1] bg-[#efe2d4] text-[#823c23] tabular-nums">
               {summary.notRunDays} Bus Did Not Run
             </span>
           ) : (
-            <span className="text-[11px] font-medium px-2.5 py-1 border border-[#c9c7b9] bg-[#eee9df] text-[#62655c] tabular-nums">
+            <span className="text-[10px] font-medium px-2 py-0.5 border border-[#c9c7b9] bg-[#eee9df] text-[#62655c] tabular-nums">
               {summary.unmarkedPastDays} Unmarked Past
             </span>
           )}
@@ -195,13 +198,13 @@ export function MonthlySheetCalendar({
           </div>
         ))}
         {leadingBlanks.map((blank) => (
-          <div key={`blank-${blank}`} className="min-h-[62px] sm:min-h-[72px]" />
+          <div key={`blank-${blank}`} className="min-h-[42px] sm:min-h-[46px]" />
         ))}
         {summary.days.map(renderCellContent)}
       </div>
 
       {/* Legend */}
-      <div className="pt-2 border-t border-[#c9c7b9] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[#62655c]">
+      <div className="pt-2 border-t border-[#c9c7b9] flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[#62655c]">
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block h-2.5 w-2.5 bg-[#d8dccb] border border-[#b5bfa3]" />
           Collection Marked (click to view/edit)
