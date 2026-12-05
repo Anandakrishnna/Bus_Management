@@ -15,6 +15,10 @@ export function BusSettingsPage() {
   const [regNo, setRegNo] = useState(bus?.registration_number ?? '')
   const [name, setName] = useState(bus?.name ?? '')
   const [route, setRoute] = useState(bus?.route ?? '')
+  const [regYear, setRegYear] = useState(
+    bus?.registration_year != null ? String(bus.registration_year) : ''
+  )
+  const [brakeDate, setBrakeDate] = useState(bus?.brake_date ?? '')
   const [savingBus, setSavingBus] = useState(false)
   const [busMsg, setBusMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
 
@@ -37,6 +41,8 @@ export function BusSettingsPage() {
       setRegNo(bus.registration_number)
       setName(bus.name ?? '')
       setRoute(bus.route ?? '')
+      setRegYear(bus.registration_year != null ? String(bus.registration_year) : '')
+      setBrakeDate(bus.brake_date ?? '')
     }
   }, [bus])
 
@@ -107,6 +113,13 @@ export function BusSettingsPage() {
     e.preventDefault()
     if (!busId) return
     setBusMsg(null)
+    const parsedYear =
+      regYear.trim() === '' ? null : Number.parseInt(regYear, 10)
+    if (parsedYear !== null && (!Number.isFinite(parsedYear) || parsedYear < 1980 || parsedYear > 2100)) {
+      setBusMsg({ tone: 'error', text: 'Enter a valid vehicle registration year (1980–2100).' })
+      return
+    }
+
     setSavingBus(true)
     try {
       const { error } = await supabase
@@ -115,6 +128,8 @@ export function BusSettingsPage() {
           registration_number: regNo.trim().toUpperCase(),
           name: name.trim() || null,
           route: route.trim() || null,
+          registration_year: parsedYear,
+          brake_date: brakeDate || null,
         })
         .eq('id', busId)
 
@@ -261,6 +276,36 @@ export function BusSettingsPage() {
               type="text"
               value={route}
               onChange={(e) => setRoute(e.target.value)}
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="edit-reg-year" className="block text-xs font-medium text-slate-700 mb-1">
+              Vehicle Registration Year
+            </label>
+            <input
+              id="edit-reg-year"
+              type="number"
+              min={1980}
+              max={2100}
+              value={regYear}
+              onChange={(e) => setRegYear(e.target.value)}
+              placeholder="e.g. 2019"
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-slate-900 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="edit-brake-date" className="block text-xs font-medium text-slate-700 mb-1">
+              Break Date (Annual)
+            </label>
+            <input
+              id="edit-brake-date"
+              type="date"
+              value={brakeDate}
+              onChange={(e) => setBrakeDate(e.target.value)}
               className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
             />
           </div>

@@ -7,6 +7,8 @@ interface MockDb {
     registration_number: string
     name: string | null
     route: string | null
+    registration_year: number | null
+    brake_date: string | null
     created_at: string
     updated_at: string
   }>
@@ -120,6 +122,8 @@ function createInitialDb(): MockDb {
         registration_number: 'KL07AB1234',
         name: 'Sreedevi',
         route: 'Kochi - Thrissur',
+        registration_year: 2020,
+        brake_date: '2027-03-10',
         created_at: '2026-01-01T00:00:00Z',
         updated_at: '2026-01-01T00:00:00Z',
       },
@@ -128,6 +132,8 @@ function createInitialDb(): MockDb {
         registration_number: 'KL08CD5678',
         name: 'Kaveri',
         route: 'Thrissur - Palakkad',
+        registration_year: 2019,
+        brake_date: '2027-04-15',
         created_at: '2026-01-02T00:00:00Z',
         updated_at: '2026-01-02T00:00:00Z',
       },
@@ -136,6 +142,8 @@ function createInitialDb(): MockDb {
         registration_number: 'KL09EF9012',
         name: 'Malabar',
         route: 'Kozhikode - Kannur',
+        registration_year: 2022,
+        brake_date: '2027-05-20',
         created_at: '2026-01-03T00:00:00Z',
         updated_at: '2026-01-03T00:00:00Z',
       },
@@ -338,21 +346,40 @@ async function attachMockSupabase(page: Page, db: MockDb, activeUserId: string) 
         registration_number: String(body.p_registration_number).trim().toUpperCase(),
         name: (body.p_name as string | null) ?? null,
         route: (body.p_route as string | null) ?? null,
+        registration_year:
+          body.p_registration_year != null ? Number(body.p_registration_year) : null,
+        brake_date: (body.p_brake_date as string | null) ?? null,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       }
       db.buses.push(bus)
       db.bus_owners.push({ bus_id: id, owner_id: activeUserId, created_at: bus.created_at })
-      const yr = Number(getTodayIST().slice(0, 4))
+      if (body.p_insurance_expiry_date) {
+        db.bus_insurance.push({
+          id: `ins-${db.bus_insurance.length + 1}`,
+          bus_id: id,
+          policy_number: 'Initial Policy',
+          provider: null,
+          start_date: (body.p_insurance_start_date as string | null) ?? null,
+          expiry_date: String(body.p_insurance_expiry_date),
+          premium_amount: null,
+          created_at: bus.created_at,
+          updated_at: bus.created_at,
+        })
+      }
+      const today = getTodayIST()
+      const yr = Number(today.slice(0, 4))
+      const lastPaid = (body.p_last_tax_paid_due_date as string | null) ?? null
       for (const dt of [`${yr}-02-14`, `${yr}-05-14`, `${yr}-08-14`, `${yr}-11-14`]) {
+        const isPaid = Boolean(lastPaid && dt <= lastPaid)
         db.bus_tax_records.push({
           id: `tax-${db.bus_tax_records.length + 1}`,
           bus_id: id,
           due_date: dt,
           amount: null,
-          status: 'pending',
-          paid_date: null,
-          notes: null,
+          status: isPaid ? 'paid' : 'pending',
+          paid_date: isPaid ? (dt <= today ? dt : today) : null,
+          notes: isPaid ? 'Marked paid during registration' : null,
           created_at: bus.created_at,
           updated_at: bus.created_at,
         })
@@ -706,19 +733,29 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
     await expect(page.getByText('Brake shoe')).toBeVisible()
     await expect(page.getByText('₹4,000').first()).toBeVisible()
 
-    // AT-5: Newly created bus generates Feb 14 / May 14 / Aug 14 / Nov 14 tax dates
+    // AT-5: Newly created bus saves reg year, brake date, initial insurance, and quarterly tax status
+    const yr = getTodayIST().slice(0, 4)
     await page.getByRole('link', { name: /my buses/i }).click()
     await page.getByRole('button', { name: /add bus/i }).click()
     await page.getByLabel(/registration no/i).fill('KL10GH3456')
+    await page.getByLabel(/^route/i).fill('Kozhikode - Thrissur')
+    await page.getByLabel(/vehicle reg\. year/i).fill('2021')
+    await page.getByLabel(/break date/i).fill('2027-06-15')
+    await page.getByLabel(/insurance start date/i).fill(`${yr}-06-01`)
+    await page.getByLabel(/insurance end date/i).fill('2027-05-31')
+    await page.getByLabel(/last tax paid quarter/i).selectOption(`${yr}-05-14`)
     await page.getByRole('button', { name: /save bus/i }).click()
     await expect(page.getByRole('link', { name: /^KL10GH3456/ })).toBeVisible()
     await page.getByRole('link', { name: /^KL10GH3456/ }).click()
     await page.getByRole('link', { name: 'Tax', exact: true }).click()
-    const yr = getTodayIST().slice(0, 4)
-    await expect(page.getByRole('cell', { name: `14 Feb ${yr}` })).toBeVisible()
-    await expect(page.getByRole('cell', { name: `14 May ${yr}` })).toBeVisible()
+    await expect(page.getByRole('cell', { name: `14 Feb ${yr}` }).first()).toBeVisible()
+    await expect(page.getByRole('cell', { name: `14 May ${yr}` }).first()).toBeVisible()
     await expect(page.getByRole('cell', { name: `14 Aug ${yr}` })).toBeVisible()
     await expect(page.getByRole('cell', { name: `14 Nov ${yr}` })).toBeVisible()
+    await expect(page.getByText('Marked paid during registration')).toHaveCount(2)
+    await page.getByRole('link', { name: 'Insurance', exact: true }).click()
+    await expect(page.getByText('Initial Policy')).toBeVisible()
+    await expect(page.getByText('31 May 2027').first()).toBeVisible()
   })
 
   test('AT-2 & AT-3: co-owner sees identical full data; manager restricted to current-month sheets only', async ({

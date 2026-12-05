@@ -13,6 +13,8 @@ export interface Bus {
   registration_number: string
   name: string | null
   route: string | null
+  registration_year: number | null
+  brake_date: string | null
   created_at: string
   updated_at: string
 }

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import {
   ArrowRight,
   Bus as BusIcon,
+  CalendarClock,
   Plus,
   Settings,
   ShieldAlert,
@@ -27,10 +28,16 @@ interface BusCardSummary {
 
 export function BusGridPage() {
   const { buses, membershipsLoading, refreshMemberships } = useAuth()
+  const currentYearIST = Number(getTodayIST().slice(0, 4))
   const [showCreate, setShowCreate] = useState(false)
   const [regNo, setRegNo] = useState('')
   const [name, setName] = useState('')
   const [route, setRoute] = useState('')
+  const [regYear, setRegYear] = useState('')
+  const [brakeDate, setBrakeDate] = useState('')
+  const [insStartDate, setInsStartDate] = useState('')
+  const [insEndDate, setInsEndDate] = useState('')
+  const [lastTaxPaidDueDate, setLastTaxPaidDueDate] = useState('')
   const [saving, setSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [summaryError, setSummaryError] = useState<string | null>(null)
@@ -122,12 +129,40 @@ export function BusGridPage() {
   const handleCreateBus = async (e: FormEvent) => {
     e.preventDefault()
     setErrorMsg(null)
+
+    const parsedYear = Number.parseInt(regYear, 10)
+    if (!Number.isFinite(parsedYear) || parsedYear < 1980 || parsedYear > currentYearIST + 1) {
+      setErrorMsg(`Enter a valid vehicle registration year (1980–${currentYearIST + 1}).`)
+      return
+    }
+    if (!brakeDate) {
+      setErrorMsg('Break / Brake date is required.')
+      return
+    }
+    if (!insStartDate || !insEndDate) {
+      setErrorMsg('Insurance start and end dates are required.')
+      return
+    }
+    if (insEndDate < insStartDate) {
+      setErrorMsg('Insurance end date must be on or after the start date.')
+      return
+    }
+    if (!lastTaxPaidDueDate) {
+      setErrorMsg('Select the last tax paid quarter.')
+      return
+    }
+
     setSaving(true)
     try {
       const { error } = await supabase.rpc('create_bus_with_owner', {
         p_registration_number: regNo,
         p_name: name || null,
         p_route: route || null,
+        p_registration_year: parsedYear,
+        p_brake_date: brakeDate,
+        p_insurance_start_date: insStartDate,
+        p_insurance_expiry_date: insEndDate,
+        p_last_tax_paid_due_date: lastTaxPaidDueDate,
       })
       if (error) {
         setErrorMsg(error.message)
@@ -136,6 +171,11 @@ export function BusGridPage() {
       setRegNo('')
       setName('')
       setRoute('')
+      setRegYear('')
+      setBrakeDate('')
+      setInsStartDate('')
+      setInsEndDate('')
+      setLastTaxPaidDueDate('')
       setShowCreate(false)
       await refreshMemberships()
     } finally {
@@ -202,16 +242,105 @@ export function BusGridPage() {
             </div>
             <div>
               <label htmlFor="bus-route" className="block text-xs font-medium text-slate-700 mb-1">
-                Route (optional)
+                Route *
               </label>
               <input
                 id="bus-route"
                 type="text"
+                required
                 value={route}
                 onChange={(e) => setRoute(e.target.value)}
                 placeholder="e.g. Kochi – Thrissur"
                 className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
               />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-2 border-t border-slate-200">
+            <div>
+              <label htmlFor="bus-reg-year" className="block text-xs font-medium text-slate-700 mb-1">
+                Vehicle Reg. Year *
+              </label>
+              <input
+                id="bus-reg-year"
+                type="number"
+                required
+                min={1980}
+                max={currentYearIST + 1}
+                value={regYear}
+                onChange={(e) => setRegYear(e.target.value)}
+                placeholder="e.g. 2019"
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="bus-brake-date" className="block text-xs font-medium text-slate-700 mb-1">
+                Break Date (Annual) *
+              </label>
+              <input
+                id="bus-brake-date"
+                type="date"
+                required
+                value={brakeDate}
+                onChange={(e) => setBrakeDate(e.target.value)}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="bus-ins-start" className="block text-xs font-medium text-slate-700 mb-1">
+                Insurance Start Date *
+              </label>
+              <input
+                id="bus-ins-start"
+                type="date"
+                required
+                value={insStartDate}
+                onChange={(e) => setInsStartDate(e.target.value)}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="bus-ins-end" className="block text-xs font-medium text-slate-700 mb-1">
+                Insurance End Date *
+              </label>
+              <input
+                id="bus-ins-end"
+                type="date"
+                required
+                min={insStartDate || undefined}
+                value={insEndDate}
+                onChange={(e) => setInsEndDate(e.target.value)}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="bus-last-tax" className="block text-xs font-medium text-slate-700 mb-1">
+                Last Tax Paid Quarter *
+              </label>
+              <select
+                id="bus-last-tax"
+                required
+                value={lastTaxPaidDueDate}
+                onChange={(e) => setLastTaxPaidDueDate(e.target.value)}
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-slate-900 focus:outline-none"
+              >
+                <option value="">Select quarter...</option>
+                <option value={`${currentYearIST - 1}-11-14`}>
+                  None this year (Q4 {currentYearIST - 1})
+                </option>
+                <option value={`${currentYearIST}-02-14`}>
+                  Q1 — 14 Feb {currentYearIST}
+                </option>
+                <option value={`${currentYearIST}-05-14`}>
+                  Q2 — 14 May {currentYearIST}
+                </option>
+                <option value={`${currentYearIST}-08-14`}>
+                  Q3 — 14 Aug {currentYearIST}
+                </option>
+                <option value={`${currentYearIST}-11-14`}>
+                  Q4 — 14 Nov {currentYearIST}
+                </option>
+              </select>
             </div>
           </div>
           <div className="flex items-center justify-end gap-2">
@@ -261,6 +390,9 @@ export function BusGridPage() {
             const targetPath =
               bus.role === 'owner' ? `/buses/${bus.id}` : `/buses/${bus.id}/sheets`
             const summary = summaries[bus.id]
+            const brakeDiff = bus.brake_date
+              ? daysBetween(getTodayIST(), bus.brake_date)
+              : null
 
             return (
               <div
@@ -274,7 +406,13 @@ export function BusGridPage() {
                         {bus.registration_number}
                       </p>
                       {bus.name && <p className="text-sm text-[#3d4139] mt-0.5 truncate">{bus.name}</p>}
-                      {bus.route && <p className="text-xs text-[#62655c] mt-0.5 truncate">{bus.route}</p>}
+                      {(bus.route || bus.registration_year) && (
+                        <p className="text-xs text-[#62655c] mt-0.5 truncate">
+                          {[bus.route, bus.registration_year ? `Reg. ${bus.registration_year}` : null]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      )}
                     </Link>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="text-[10px] font-semibold uppercase tracking-[0.12em] px-2 py-0.5 border border-[#c9c7b9] bg-[#e1e2d5] text-[#252923]">
@@ -317,20 +455,41 @@ export function BusGridPage() {
                     </div>
                   )}
 
-                  {bus.role === 'owner' && summary?.insuranceAlert && (
-                    <div className="space-y-1.5">
-                      <div
-                        className={`flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1.5 border ${
-                          summary.insuranceAlert.expired
-                            ? 'bg-[#f3dfd8] border-[#d4a392] text-[#823c23]'
-                            : 'bg-[#efe2d4] border-[#c4a78c] text-[#87472e]'
-                        }`}
-                      >
-                        <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-                        <span>{summary.insuranceAlert.label}</span>
+                  {bus.role === 'owner' &&
+                    (summary?.insuranceAlert || (brakeDiff !== null && brakeDiff <= 30)) && (
+                      <div className="space-y-1.5">
+                        {summary?.insuranceAlert && (
+                          <div
+                            className={`flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1.5 border ${
+                              summary.insuranceAlert.expired
+                                ? 'bg-[#f3dfd8] border-[#d4a392] text-[#823c23]'
+                                : 'bg-[#efe2d4] border-[#c4a78c] text-[#87472e]'
+                            }`}
+                          >
+                            <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                            <span>{summary.insuranceAlert.label}</span>
+                          </div>
+                        )}
+                        {brakeDiff !== null && brakeDiff <= 30 && (
+                          <div
+                            className={`flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1.5 border ${
+                              brakeDiff < 0
+                                ? 'bg-[#f3dfd8] border-[#d4a392] text-[#823c23]'
+                                : 'bg-[#efe2d4] border-[#c4a78c] text-[#87472e]'
+                            }`}
+                          >
+                            <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+                            <span>
+                              {brakeDiff < 0
+                                ? `Break date overdue (${formatDisplayDate(bus.brake_date!)})`
+                                : brakeDiff === 0
+                                  ? 'Break date due today'
+                                  : `Break date in ${brakeDiff}d`}
+                            </span>
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  )}
+                    )}
                 </div>
 
                 <Link

@@ -80,6 +80,7 @@ export function BusDashboardPage() {
   const insuranceDiff = latestInsurance
     ? daysBetween(today, latestInsurance.expiry_date)
     : null
+  const brakeDiff = bus?.brake_date ? daysBetween(today, bus.brake_date) : null
 
   return (
     <div className="space-y-6">
@@ -92,7 +93,17 @@ export function BusDashboardPage() {
             </h1>
             {bus?.name && <span className="text-sm text-[#62655c]">{bus.name}</span>}
           </div>
-          {bus?.route && <p className="text-xs text-[#62655c] mt-0.5">{bus.route}</p>}
+          {(bus?.route || bus?.registration_year || bus?.brake_date) && (
+            <p className="text-xs text-[#62655c] mt-0.5">
+              {[
+                bus?.route,
+                bus?.registration_year ? `Reg. ${bus.registration_year}` : null,
+                bus?.brake_date ? `Break Date: ${formatDisplayDate(bus.brake_date)}` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -177,29 +188,51 @@ export function BusDashboardPage() {
             />
           )}
 
-          {/* Needs Attention (Insurance alerts) */}
-          {insuranceDiff !== null && insuranceDiff <= 30 && (
+          {/* Needs Attention (Insurance & Annual Break Date alerts) */}
+          {((insuranceDiff !== null && insuranceDiff <= 30) ||
+            (brakeDiff !== null && brakeDiff <= 30)) && (
             <div className="space-y-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Needs Attention
               </h2>
-              <WarningBanner
-                tone={insuranceDiff < 0 ? 'error' : 'warning'}
-                action={
-                  <Link
-                    to={`/buses/${busId}/insurance`}
-                    className="text-xs font-semibold underline"
-                  >
-                    Open Insurance
-                  </Link>
-                }
-              >
-                {insuranceDiff < 0
-                  ? `Insurance expired on ${formatDisplayDate(latestInsurance!.expiry_date)}.`
-                  : insuranceDiff === 0
-                    ? 'Insurance expires today.'
-                    : `Insurance expires in ${insuranceDiff} days (${formatDisplayDate(latestInsurance!.expiry_date)}).`}
-              </WarningBanner>
+              {insuranceDiff !== null && insuranceDiff <= 30 && (
+                <WarningBanner
+                  tone={insuranceDiff < 0 ? 'error' : 'warning'}
+                  action={
+                    <Link
+                      to={`/buses/${busId}/insurance`}
+                      className="text-xs font-semibold underline"
+                    >
+                      Open Insurance
+                    </Link>
+                  }
+                >
+                  {insuranceDiff < 0
+                    ? `Insurance expired on ${formatDisplayDate(latestInsurance!.expiry_date)}.`
+                    : insuranceDiff === 0
+                      ? 'Insurance expires today.'
+                      : `Insurance expires in ${insuranceDiff} days (${formatDisplayDate(latestInsurance!.expiry_date)}).`}
+                </WarningBanner>
+              )}
+              {brakeDiff !== null && brakeDiff <= 30 && (
+                <WarningBanner
+                  tone={brakeDiff < 0 ? 'error' : 'warning'}
+                  action={
+                    <Link
+                      to={`/buses/${busId}/settings`}
+                      className="text-xs font-semibold underline"
+                    >
+                      Update Break Date
+                    </Link>
+                  }
+                >
+                  {brakeDiff < 0
+                    ? `Annual Break date expired on ${formatDisplayDate(bus!.brake_date!)}.`
+                    : brakeDiff === 0
+                      ? 'Annual Break date is due today.'
+                      : `Annual Break date due in ${brakeDiff} days (${formatDisplayDate(bus!.brake_date!)}).`}
+                </WarningBanner>
+              )}
             </div>
           )}
 

@@ -34,6 +34,8 @@ const sampleBuses: BusWithRole[] = [
     registration_number: 'KL07AB1234',
     name: 'Sreedevi',
     route: 'Kochi - Thrissur',
+    registration_year: null,
+    brake_date: null,
     created_at: '',
     updated_at: '',
     role: 'owner',
@@ -43,6 +45,8 @@ const sampleBuses: BusWithRole[] = [
     registration_number: 'KL08CD5678',
     name: 'Kaveri',
     route: null,
+    registration_year: null,
+    brake_date: null,
     created_at: '',
     updated_at: '',
     role: 'manager', // manager buses excluded from owner P&L
