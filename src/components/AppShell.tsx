@@ -158,7 +158,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span>My Buses</span>
           </NavLink>
 
-          {hasOwnedBus && (
+          {hasOwnedBus && !activeBus && (
             <NavLink
               to="/reports"
               className={({ isActive }) =>
@@ -298,7 +298,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <BusIcon className="h-4 w-4" />
                 <span>My Buses</span>
               </NavLink>
-              {hasOwnedBus && (
+              {hasOwnedBus && !activeBus && (
                 <NavLink
                   to="/reports"
                   onClick={() => setMobileMenuOpen(false)}

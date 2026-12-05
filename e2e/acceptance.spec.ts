@@ -639,17 +639,19 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
   }) => {
     const db = createInitialDb()
     await signInAs(page, db, 'owner-1')
-    // AT-1: Owner with 3 buses sees all 3 in Bus Grid
+    // AT-1: Owner with 3 buses sees all 3 in Bus Grid and All Bus Reports link at fleet level
     await expect(page.getByRole('link', { name: /^KL07AB1234/ })).toBeVisible()
     await expect(page.getByRole('link', { name: /^KL08CD5678/ })).toBeVisible()
     await expect(page.getByRole('link', { name: /^KL09EF9012/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'All Bus Reports', exact: true })).toBeVisible()
 
     // AT-7: Insurance expiring within 30 days surfaces warning badge on bus card & dashboard
     await expect(page.getByText(/Insurance expires in 12d/i).first()).toBeVisible()
 
     // Open Bus 1 workspace: Insurance warning shows on dashboard, Tax due notification shows on Tax nav/page instead;
-    // dashboard hides Collection/Expense totals and renders the Monthly Collection Calendar
+    // All Bus Reports is hidden once a specific bus is selected, dashboard hides Collection/Expense totals and renders Calendar
     await page.getByRole('link', { name: /^KL07AB1234/ }).click()
+    await expect(page.getByRole('link', { name: 'All Bus Reports', exact: true })).toHaveCount(0)
     await expect(page.getByText(/Insurance expires in 12 days/i).first()).toBeVisible()
     await expect(page.getByText(/Quarterly Tax due/i)).toHaveCount(0)
     await expect(page.getByText(/This Month Collection/i)).toHaveCount(0)
