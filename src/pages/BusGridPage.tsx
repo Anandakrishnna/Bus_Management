@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  AlertTriangle,
   ArrowRight,
   Bus as BusIcon,
   Plus,
@@ -23,7 +22,6 @@ import { EmptyState, WarningBanner } from '../components/ui'
 interface BusCardSummary {
   monthBalance: number
   sheetsCount: number
-  taxAlert: { label: string; overdue: boolean } | null
   insuranceAlert: { label: string; expired: boolean } | null
 }
 
@@ -52,19 +50,13 @@ export function BusGridPage() {
       const currentMonth = getCurrentMonthIST()
       const { start, end } = getMonthDateBounds(currentMonth)
 
-      const [sheetsRes, taxRes, insRes] = await Promise.all([
+      const [sheetsRes, insRes] = await Promise.all([
         supabase
           .from('daily_sheets_computed')
           .select('bus_id, balance')
           .in('bus_id', ownerBusIds)
           .gte('sheet_date', start)
           .lte('sheet_date', end),
-        supabase
-          .from('bus_tax_records')
-          .select('bus_id, due_date, status')
-          .in('bus_id', ownerBusIds)
-          .eq('status', 'pending')
-          .order('due_date', { ascending: true }),
         supabase
           .from('bus_insurance')
           .select('bus_id, expiry_date')
@@ -74,7 +66,7 @@ export function BusGridPage() {
 
       if (cancelled) return
 
-      const firstErr = sheetsRes.error || taxRes.error || insRes.error
+      const firstErr = sheetsRes.error || insRes.error
       if (firstErr) {
         setSummaryError(firstErr.message)
       } else {
@@ -86,7 +78,6 @@ export function BusGridPage() {
         next[busId] = {
           monthBalance: 0,
           sheetsCount: 0,
-          taxAlert: null,
           insuranceAlert: null,
         }
       }
@@ -96,24 +87,6 @@ export function BusGridPage() {
         if (entry) {
           entry.monthBalance += Number(row.balance) || 0
           entry.sheetsCount += 1
-        }
-      }
-
-      // First pending tax due within 30 days or overdue
-      const seenTax = new Set<string>()
-      for (const row of taxRes.data ?? []) {
-        const busId = row.bus_id as string
-        if (seenTax.has(busId)) continue
-        const diff = daysBetween(today, String(row.due_date))
-        if (diff <= 30) {
-          seenTax.add(busId)
-          next[busId].taxAlert = {
-            overdue: diff < 0,
-            label:
-              diff < 0
-                ? `Tax overdue (${formatDisplayDate(String(row.due_date))})`
-                : `Tax due ${formatDisplayDate(String(row.due_date))}`,
-          }
         }
       }
 
@@ -344,32 +317,18 @@ export function BusGridPage() {
                     </div>
                   )}
 
-                  {bus.role === 'owner' && (summary?.taxAlert || summary?.insuranceAlert) && (
+                  {bus.role === 'owner' && summary?.insuranceAlert && (
                     <div className="space-y-1.5">
-                      {summary.taxAlert && (
-                        <div
-                          className={`flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1.5 border ${
-                            summary.taxAlert.overdue
-                              ? 'bg-[#f3dfd8] border-[#d4a392] text-[#823c23]'
-                              : 'bg-[#efe2d4] border-[#c4a78c] text-[#87472e]'
-                          }`}
-                        >
-                          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                          <span>{summary.taxAlert.label}</span>
-                        </div>
-                      )}
-                      {summary.insuranceAlert && (
-                        <div
-                          className={`flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1.5 border ${
-                            summary.insuranceAlert.expired
-                              ? 'bg-[#f3dfd8] border-[#d4a392] text-[#823c23]'
-                              : 'bg-[#efe2d4] border-[#c4a78c] text-[#87472e]'
-                          }`}
-                        >
-                          <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-                          <span>{summary.insuranceAlert.label}</span>
-                        </div>
-                      )}
+                      <div
+                        className={`flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1.5 border ${
+                          summary.insuranceAlert.expired
+                            ? 'bg-[#f3dfd8] border-[#d4a392] text-[#823c23]'
+                            : 'bg-[#efe2d4] border-[#c4a78c] text-[#87472e]'
+                        }`}
+                      >
+                        <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                        <span>{summary.insuranceAlert.label}</span>
+                      </div>
                     </div>
                   )}
                 </div>

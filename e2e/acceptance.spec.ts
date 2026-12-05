@@ -647,9 +647,11 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
     // AT-7: Insurance expiring within 30 days surfaces warning badge on bus card & dashboard
     await expect(page.getByText(/Insurance expires in 12d/i).first()).toBeVisible()
 
-    // Open Bus 1 workspace
+    // Open Bus 1 workspace: Insurance warning shows on dashboard, Tax due notification shows on Tax nav/page instead
     await page.getByRole('link', { name: /^KL07AB1234/ }).click()
     await expect(page.getByText(/Insurance expires in 12 days/i).first()).toBeVisible()
+    await expect(page.getByText(/Quarterly Tax due/i)).toHaveCount(0)
+    await expect(page.getByTestId('tax-due-dot')).toBeVisible()
 
     // AT-4: Daily sheet with custom field updates Expense & Balance
     await page.getByRole('link', { name: /enter today's sheet/i }).click()
@@ -667,6 +669,7 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
 
     // AT-6: Marking tax Paid requires paid_date and updates status
     await page.getByRole('link', { name: 'Tax', exact: true }).click()
+    await expect(page.getByText(/Quarterly Tax due/i).first()).toBeVisible()
     await page.getByRole('button', { name: /mark paid/i }).click()
     await page.getByLabel(/amount/i).fill('15000')
     await page.getByLabel(/paid date/i).fill('2026-05-12')

@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Link, NavLink, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   BarChart3,
   Bus as BusIcon,
@@ -17,6 +17,9 @@ import {
   X,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { supabase } from '../lib/supabase'
+import { daysBetween, getTodayIST } from '../lib/format'
+import { useRealtimeRefresh } from '../lib/useRealtimeRefresh'
 
 interface NavItem {
   to: string
@@ -29,11 +32,39 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { busId } = useParams<{ busId: string }>()
   const { user, buses, isAdmin, getBusRole, signOut } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [taxDueCount, setTaxDueCount] = useState(0)
 
   const activeBus = buses.find((b) => b.id === busId) ?? null
   const activeRole = getBusRole(busId)
   const hasOwnedBus = buses.some((b) => b.role === 'owner')
+
+  const loadTaxAlert = useCallback(async () => {
+    if (!activeBus?.id || activeRole !== 'owner') {
+      setTaxDueCount(0)
+      return
+    }
+    const { data } = await supabase
+      .from('bus_tax_records')
+      .select('due_date')
+      .eq('bus_id', activeBus.id)
+      .eq('status', 'pending')
+
+    const today = getTodayIST()
+    const dueCount = (data ?? []).filter((r) => daysBetween(today, String(r.due_date)) <= 30).length
+    setTaxDueCount(dueCount)
+  }, [activeBus?.id, activeRole])
+
+  useEffect(() => {
+    void loadTaxAlert()
+  }, [loadTaxAlert, location.pathname])
+
+  useRealtimeRefresh(
+    `nav-tax-${activeBus?.id ?? 'none'}`,
+    Boolean(activeBus?.id && activeRole === 'owner'),
+    loadTaxAlert
+  )
 
   const busNavItems: NavItem[] = activeBus
     ? [
@@ -145,6 +176,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           {busNavItems.map((item) => {
             const Icon = item.icon
+            const hasTaxNotice = item.label === 'Tax' && taxDueCount > 0
             return (
               <NavLink
                 key={item.to}
@@ -158,8 +190,22 @@ export function AppShell({ children }: { children: ReactNode }) {
                   }`
                 }
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
+                {({ isActive }) => (
+                  <>
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{item.label}</span>
+                    {hasTaxNotice && (
+                      <span
+                        data-testid="tax-due-dot"
+                        aria-hidden="true"
+                        title={`${taxDueCount} tax quarter due or overdue`}
+                        className={`ml-auto h-2 w-2 shrink-0 ${
+                          isActive ? 'bg-[#d8c4b1]' : 'bg-[#9a4d32]'
+                        }`}
+                      />
+                    )}
+                  </>
+                )}
               </NavLink>
             )
           })}
@@ -213,9 +259,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
           aria-label="Toggle navigation menu"
-          className="p-2 rounded-md text-slate-700 hover:bg-slate-100"
+          className="relative p-2 rounded-md text-slate-700 hover:bg-slate-100"
         >
           {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          {taxDueCount > 0 && !mobileMenuOpen && (
+            <span
+              aria-hidden="true"
+              className="absolute top-1.5 right-1.5 h-2 w-2 bg-[#9a4d32]"
+            />
+          )}
         </button>
       </header>
 
@@ -258,6 +310,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               )}
               {busNavItems.map((item) => {
                 const Icon = item.icon
+                const hasTaxNotice = item.label === 'Tax' && taxDueCount > 0
                 return (
                   <NavLink
                     key={item.to}
@@ -267,6 +320,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                   >
                     <Icon className="h-4 w-4" />
                     <span>{item.label}</span>
+                    {hasTaxNotice && (
+                      <span
+                        aria-hidden="true"
+                        title={`${taxDueCount} tax quarter due or overdue`}
+                        className="ml-auto h-2 w-2 shrink-0 bg-[#9a4d32]"
+                      />
+                    )}
                   </NavLink>
                 )
               })}

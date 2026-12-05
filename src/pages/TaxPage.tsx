@@ -4,7 +4,7 @@ import { CalendarPlus, CheckCircle2, ReceiptIndianRupee } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
 import type { BusTaxRecord } from '../types/database'
-import { formatDisplayDate, formatINR, getTodayIST } from '../lib/format'
+import { formatDisplayDate, formatINR, getTodayIST, daysBetween } from '../lib/format'
 import {
   classifyTaxStatus,
   getNextTaxGenerationYear,
@@ -166,6 +166,12 @@ export function TaxPage() {
     }
   }
 
+  const attentionTaxes = useMemo(
+    () =>
+      records.filter((r) => r.status === 'pending' && daysBetween(todayIST, r.due_date) <= 30),
+    [records, todayIST]
+  )
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -200,6 +206,16 @@ export function TaxPage() {
 
       {toastMsg && <WarningBanner tone="success">{toastMsg}</WarningBanner>}
       {errorMsg && <WarningBanner tone="error">{errorMsg}</WarningBanner>}
+
+      {attentionTaxes.map((tax) => {
+        const diff = daysBetween(todayIST, tax.due_date)
+        return (
+          <WarningBanner key={tax.id} tone={diff < 0 ? 'error' : 'warning'}>
+            Quarterly Tax due {formatDisplayDate(tax.due_date)}{' '}
+            {diff < 0 ? `(overdue by ${Math.abs(diff)} days)` : diff === 0 ? '(due today)' : `(in ${diff} days)`}.
+          </WarningBanner>
+        )
+      })}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard label="Total Tax Paid" value={formatINR(stats.totalPaid)} />

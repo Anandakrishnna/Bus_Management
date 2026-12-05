@@ -4,7 +4,7 @@ import { Plus, Settings } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
 import { useRealtimeRefresh } from '../lib/useRealtimeRefresh'
-import type { BusInsurance, BusTaxRecord, DailySheetComputed } from '../types/database'
+import type { BusInsurance, DailySheetComputed } from '../types/database'
 import {
   daysBetween,
   formatDisplayDate,
@@ -23,7 +23,6 @@ export function BusDashboardPage() {
   const [loading, setLoading] = useState(true)
   const [monthSheets, setMonthSheets] = useState<DailySheetComputed[]>([])
   const [recentSheets, setRecentSheets] = useState<DailySheetComputed[]>([])
-  const [pendingTaxes, setPendingTaxes] = useState<BusTaxRecord[]>([])
   const [latestInsurance, setLatestInsurance] = useState<BusInsurance | null>(null)
 
   const loadDashboard = useCallback(async () => {
@@ -31,7 +30,7 @@ export function BusDashboardPage() {
     setLoading(true)
     const { start, end } = getMonthDateBounds(getCurrentMonthIST())
 
-    const [monthRes, recentRes, taxRes, insRes] = await Promise.all([
+    const [monthRes, recentRes, insRes] = await Promise.all([
       supabase
         .from('daily_sheets_computed')
         .select('*')
@@ -45,12 +44,6 @@ export function BusDashboardPage() {
         .order('sheet_date', { ascending: false })
         .limit(5),
       supabase
-        .from('bus_tax_records')
-        .select('*')
-        .eq('bus_id', busId)
-        .eq('status', 'pending')
-        .order('due_date', { ascending: true }),
-      supabase
         .from('bus_insurance')
         .select('*')
         .eq('bus_id', busId)
@@ -61,7 +54,6 @@ export function BusDashboardPage() {
 
     setMonthSheets((monthRes.data ?? []) as DailySheetComputed[])
     setRecentSheets((recentRes.data ?? []) as DailySheetComputed[])
-    setPendingTaxes((taxRes.data ?? []) as BusTaxRecord[])
     setLatestInsurance((insRes.data as BusInsurance | null) ?? null)
     setLoading(false)
   }, [busId])
@@ -85,7 +77,6 @@ export function BusDashboardPage() {
   }, [monthSheets])
 
   const today = getTodayIST()
-  const attentionTaxes = pendingTaxes.filter((t) => daysBetween(today, t.due_date) <= 30)
   const insuranceDiff = latestInsurance
     ? daysBetween(today, latestInsurance.expiry_date)
     : null
@@ -169,52 +160,29 @@ export function BusDashboardPage() {
             </div>
           </div>
 
-          {/* Needs Attention */}
-          {(attentionTaxes.length > 0 || (insuranceDiff !== null && insuranceDiff <= 30)) && (
+          {/* Needs Attention (Insurance alerts) */}
+          {insuranceDiff !== null && insuranceDiff <= 30 && (
             <div className="space-y-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Needs Attention
               </h2>
-              {attentionTaxes.map((tax) => {
-                const diff = daysBetween(today, tax.due_date)
-                return (
-                  <WarningBanner
-                    key={tax.id}
-                    tone={diff < 0 ? 'error' : 'warning'}
-                    action={
-                      <Link
-                        to={`/buses/${busId}/tax`}
-                        className="text-xs font-semibold underline"
-                      >
-                        Open Tax
-                      </Link>
-                    }
+              <WarningBanner
+                tone={insuranceDiff < 0 ? 'error' : 'warning'}
+                action={
+                  <Link
+                    to={`/buses/${busId}/insurance`}
+                    className="text-xs font-semibold underline"
                   >
-                    Quarterly Tax due {formatDisplayDate(tax.due_date)}{' '}
-                    {diff < 0 ? `(overdue by ${Math.abs(diff)} days)` : `(in ${diff} days)`}.
-                  </WarningBanner>
-                )
-              })}
-
-              {insuranceDiff !== null && insuranceDiff <= 30 && (
-                <WarningBanner
-                  tone={insuranceDiff < 0 ? 'error' : 'warning'}
-                  action={
-                    <Link
-                      to={`/buses/${busId}/insurance`}
-                      className="text-xs font-semibold underline"
-                    >
-                      Open Insurance
-                    </Link>
-                  }
-                >
-                  {insuranceDiff < 0
-                    ? `Insurance expired on ${formatDisplayDate(latestInsurance!.expiry_date)}.`
-                    : insuranceDiff === 0
-                      ? 'Insurance expires today.'
-                      : `Insurance expires in ${insuranceDiff} days (${formatDisplayDate(latestInsurance!.expiry_date)}).`}
-                </WarningBanner>
-              )}
+                    Open Insurance
+                  </Link>
+                }
+              >
+                {insuranceDiff < 0
+                  ? `Insurance expired on ${formatDisplayDate(latestInsurance!.expiry_date)}.`
+                  : insuranceDiff === 0
+                    ? 'Insurance expires today.'
+                    : `Insurance expires in ${insuranceDiff} days (${formatDisplayDate(latestInsurance!.expiry_date)}).`}
+              </WarningBanner>
             </div>
           )}
 
