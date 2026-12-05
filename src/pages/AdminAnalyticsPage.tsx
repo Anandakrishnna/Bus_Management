@@ -30,12 +30,13 @@ export function AdminAnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 border-b border-[#c9c7b9] pb-4">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
+          <p className="eyebrow mb-1">Operator Telemetry</p>
+          <h1 className="font-editorial text-3xl text-[#252923] tracking-tight">
             Platform Usage Analytics
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-[#62655c] mt-1">
             Aggregate non-financial counts only — owner financial data is never exposed here.
           </p>
         </div>

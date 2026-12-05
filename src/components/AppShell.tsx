@@ -54,18 +54,26 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#eee9df] text-[#252923] flex flex-col lg:flex-row">
       {/* Desktop Left Sidebar (>=1024px) */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200 bg-white">
-        <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200">
-          <Link to="/" className="flex items-center gap-2 font-semibold text-slate-900 tracking-tight">
-            <span className="h-7 w-7 rounded-md bg-slate-900 text-white flex items-center justify-center">
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-[#c9c7b9] bg-[#eee9df]">
+        <div className="px-4 py-4 flex items-center justify-between border-b border-[#c9c7b9]">
+          <Link to="/" className="flex items-center gap-2.5 text-[#252923]">
+            <span className="h-8 w-8 bg-[#252923] text-[#eee9df] flex items-center justify-center shrink-0">
               <BusIcon className="h-4 w-4" />
             </span>
-            <span>Manager</span>
+            <span className="flex flex-col">
+              <span className="font-editorial text-lg leading-none tracking-[0.18em] uppercase text-[#252923]">
+                Manager
+              </span>
+              <span className="mt-1 flex items-center gap-1.5 text-[8px] font-semibold uppercase tracking-[0.16em] text-[#62655c]">
+                <span className="live-dot" aria-hidden="true" />
+                Fleet Ledger
+              </span>
+            </span>
           </Link>
           {activeRole && (
-            <span className="text-[11px] font-medium uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] px-2 py-0.5 border border-[#c9c7b9] bg-[#e1e2d5] text-[#252923]">
               {activeRole}
             </span>
           )}
@@ -192,12 +200,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Mobile Header (<1024px) */}
-      <header className="lg:hidden sticky top-0 z-30 h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between">
-        <Link to="/" className="flex items-center gap-2 font-semibold text-slate-900">
-          <span className="h-7 w-7 rounded-md bg-slate-900 text-white flex items-center justify-center">
+      <header className="lg:hidden sticky top-0 z-30 h-14 bg-[#eee9df] border-b border-[#c9c7b9] px-4 flex items-center justify-between">
+        <Link to="/" className="flex items-center gap-2.5 text-[#252923]">
+          <span className="h-7 w-7 bg-[#252923] text-[#eee9df] flex items-center justify-center">
             <BusIcon className="h-4 w-4" />
           </span>
-          <span className="truncate max-w-[180px]">
+          <span className="font-editorial text-lg tracking-[0.12em] uppercase truncate max-w-[200px]">
             {activeBus ? activeBus.registration_number : 'Manager'}
           </span>
         </Link>
@@ -295,7 +303,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </main>
 
       {/* Mobile Bottom Nav (<1024px) */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-white border-t border-slate-200 flex items-center justify-around px-2">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-[#eee9df] border-t border-[#c9c7b9] flex items-center justify-around px-2">
         <NavLink
           to="/"
           end

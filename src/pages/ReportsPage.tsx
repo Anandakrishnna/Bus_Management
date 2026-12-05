@@ -394,16 +394,22 @@ export function ReportsPage() {
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={timeSeries}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                      <XAxis dataKey="period" tick={{ fontSize: 11, fill: '#64748b' }} />
-                      <YAxis tick={{ fontSize: 11, fill: '#64748b' }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#c9c7b9" />
+                      <XAxis dataKey="period" tick={{ fontSize: 11, fill: '#62655c' }} />
+                      <YAxis tick={{ fontSize: 11, fill: '#62655c' }} />
                       <Tooltip
+                        contentStyle={{
+                          backgroundColor: '#f7f4ec',
+                          border: '1px solid #c9c7b9',
+                          borderRadius: '0px',
+                          color: '#252923',
+                        }}
                         formatter={(value: number) => formatINR(Number(value))}
                       />
                       <Legend wrapperStyle={{ fontSize: '12px' }} />
-                      <Bar dataKey="collection" name="Collection" fill="#0f172a" radius={[3, 3, 0, 0]} />
-                      <Bar dataKey="expense" name="Expense" fill="#94a3b8" radius={[3, 3, 0, 0]} />
-                      <Bar dataKey="balance" name="Balance" fill="#059669" radius={[3, 3, 0, 0]} />
+                      <Bar dataKey="collection" name="Collection" fill="#252923" radius={[0, 0, 0, 0]} />
+                      <Bar dataKey="expense" name="Expense" fill="#9a4d32" radius={[0, 0, 0, 0]} />
+                      <Bar dataKey="balance" name="Balance" fill="#66775c" radius={[0, 0, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -423,20 +429,28 @@ export function ReportsPage() {
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={expenseBreakdown} layout="vertical" margin={{ left: 8 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                      <XAxis type="number" tick={{ fontSize: 11, fill: '#64748b' }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#c9c7b9" />
+                      <XAxis type="number" tick={{ fontSize: 11, fill: '#62655c' }} />
                       <YAxis
                         type="category"
                         dataKey="category"
                         width={115}
-                        tick={{ fontSize: 10, fill: '#334155' }}
+                        tick={{ fontSize: 10, fill: '#3d4139' }}
                       />
-                      <Tooltip formatter={(value: number) => formatINR(Number(value))} />
-                      <Bar dataKey="amount" name="Amount" radius={[0, 3, 3, 0]}>
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: '#f7f4ec',
+                          border: '1px solid #c9c7b9',
+                          borderRadius: '0px',
+                          color: '#252923',
+                        }}
+                        formatter={(value: number) => formatINR(Number(value))}
+                      />
+                      <Bar dataKey="amount" name="Amount" radius={[0, 0, 0, 0]}>
                         {expenseBreakdown.map((entry, idx) => (
                           <Cell
                             key={entry.category}
-                            fill={idx % 2 === 0 ? '#0f172a' : '#475569'}
+                            fill={idx % 3 === 0 ? '#252923' : idx % 3 === 1 ? '#66775c' : '#9a4d32'}
                           />
                         ))}
                       </Bar>
@@ -456,17 +470,25 @@ export function ReportsPage() {
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={busRows}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#c9c7b9" />
                     <XAxis
                       dataKey="registrationNumber"
-                      tick={{ fontSize: 11, fill: '#475569' }}
+                      tick={{ fontSize: 11, fill: '#3d4139' }}
                     />
-                    <YAxis tick={{ fontSize: 11, fill: '#64748b' }} />
-                    <Tooltip formatter={(value: number) => formatINR(Number(value))} />
+                    <YAxis tick={{ fontSize: 11, fill: '#62655c' }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#f7f4ec',
+                        border: '1px solid #c9c7b9',
+                        borderRadius: '0px',
+                        color: '#252923',
+                      }}
+                      formatter={(value: number) => formatINR(Number(value))}
+                    />
                     <Legend wrapperStyle={{ fontSize: '12px' }} />
-                    <Bar dataKey="collection" name="Collection" fill="#0f172a" radius={[3, 3, 0, 0]} />
-                    <Bar dataKey="sheetExpense" name="Sheet Expense" fill="#94a3b8" radius={[3, 3, 0, 0]} />
-                    <Bar dataKey="netProfit" name="Net P&L" fill="#059669" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="collection" name="Collection" fill="#252923" radius={[0, 0, 0, 0]} />
+                    <Bar dataKey="sheetExpense" name="Sheet Expense" fill="#9a4d32" radius={[0, 0, 0, 0]} />
+                    <Bar dataKey="netProfit" name="Net P&L" fill="#66775c" radius={[0, 0, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

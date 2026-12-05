@@ -14,20 +14,22 @@ export function StatCard({
 }) {
   const toneColor =
     tone === 'positive'
-      ? 'text-emerald-700'
+      ? 'text-[#4d5d40]'
       : tone === 'negative'
-        ? 'text-red-700'
+        ? 'text-[#9a4d32]'
         : tone === 'warning'
-          ? 'text-amber-700'
-          : 'text-slate-900'
+          ? 'text-[#87472e]'
+          : 'text-[#252923]'
 
   return (
-    <div className="bg-white border border-slate-200 rounded-lg p-4">
-      <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className={`text-xl sm:text-2xl font-semibold tabular-nums mt-1 ${toneColor}`}>
+    <div className="bg-[#f7f4ec] border border-[#c9c7b9] p-4">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#62655c]">
+        {label}
+      </p>
+      <p className={`font-editorial text-2xl sm:text-[28px] font-normal leading-tight tabular-nums mt-1.5 ${toneColor}`}>
         {value}
       </p>
-      {subtext && <p className="text-[11px] text-slate-500 mt-1">{subtext}</p>}
+      {subtext && <p className="text-[11px] text-[#62655c] mt-1.5">{subtext}</p>}
     </div>
   )
 }

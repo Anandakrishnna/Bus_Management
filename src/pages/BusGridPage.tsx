@@ -172,17 +172,18 @@ export function BusGridPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 border-b border-[#c9c7b9] pb-4">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">My Buses</h1>
-          <p className="text-sm text-slate-500">
+          <p className="eyebrow mb-1">Fleet Archive · Directory</p>
+          <h1 className="font-editorial text-3xl text-[#252923] tracking-tight">My Buses</h1>
+          <p className="text-sm text-[#62655c] mt-1">
             Select a bus to open its workspace, or register a new bus.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowCreate((v) => !v)}
-          className="inline-flex items-center justify-center gap-2 rounded-md bg-slate-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-slate-800 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 bg-[#252923] px-4 py-2.5 text-xs font-medium uppercase tracking-[0.08em] text-[#eee9df] hover:bg-[#414c38] transition-colors cursor-pointer self-start sm:self-auto"
         >
           <Plus className="h-4 w-4" />
           <span>Add Bus</span>
@@ -291,26 +292,26 @@ export function BusGridPage() {
             return (
               <div
                 key={bus.id}
-                className="bg-white border border-slate-200 rounded-lg p-5 hover:border-slate-400 transition-colors flex flex-col justify-between gap-4"
+                className="bg-[#f7f4ec] border border-[#c9c7b9] p-5 hover:border-[#252923] transition-colors flex flex-col justify-between gap-4"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <Link to={targetPath} className="min-w-0 flex-1">
-                      <p className="text-base font-semibold text-slate-900 tracking-tight truncate">
+                      <p className="font-editorial text-xl text-[#252923] tracking-tight truncate">
                         {bus.registration_number}
                       </p>
-                      {bus.name && <p className="text-sm text-slate-700 mt-0.5 truncate">{bus.name}</p>}
-                      {bus.route && <p className="text-xs text-slate-500 mt-0.5 truncate">{bus.route}</p>}
+                      {bus.name && <p className="text-sm text-[#3d4139] mt-0.5 truncate">{bus.name}</p>}
+                      {bus.route && <p className="text-xs text-[#62655c] mt-0.5 truncate">{bus.route}</p>}
                     </Link>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[11px] font-medium uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.12em] px-2 py-0.5 border border-[#c9c7b9] bg-[#e1e2d5] text-[#252923]">
                         {bus.role}
                       </span>
                       {bus.role === 'owner' && (
                         <Link
                           to={`/buses/${bus.id}/settings`}
                           aria-label={`Settings for ${bus.registration_number}`}
-                          className="p-1 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+                          className="p-1 text-[#62655c] hover:text-[#252923] hover:bg-[#e1e2d5]"
                         >
                           <Settings className="h-4 w-4" />
                         </Link>
@@ -319,20 +320,24 @@ export function BusGridPage() {
                   </div>
 
                   {bus.role === 'owner' && summary && (
-                    <div className="rounded-md bg-slate-50 border border-slate-100 px-3 py-2 flex items-center justify-between">
+                    <div className="bg-[#d8dccb] border border-[#b5bfa3] px-3.5 py-2.5 flex items-center justify-between">
                       <div>
-                        <p className="text-[11px] text-slate-500">This Month Balance</p>
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#48513f]">
+                          This Month Balance
+                        </p>
                         <p
-                          className={`text-sm font-semibold tabular-nums ${
-                            summary.monthBalance < 0 ? 'text-red-700' : 'text-slate-900'
+                          className={`font-editorial text-lg tabular-nums ${
+                            summary.monthBalance < 0 ? 'text-[#9a4d32]' : 'text-[#252923]'
                           }`}
                         >
                           {formatINR(summary.monthBalance)}
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-[11px] text-slate-500">Sheets</p>
-                        <p className="text-sm font-semibold tabular-nums text-slate-900">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#48513f]">
+                          Sheets
+                        </p>
+                        <p className="font-editorial text-lg tabular-nums text-[#252923]">
                           {summary.sheetsCount}
                         </p>
                       </div>

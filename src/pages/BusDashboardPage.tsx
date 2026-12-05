@@ -13,7 +13,7 @@ import {
   getMonthDateBounds,
   getTodayIST,
 } from '../lib/format'
-import { StatCard, WarningBanner } from '../components/ui'
+import { WarningBanner } from '../components/ui'
 
 export function BusDashboardPage() {
   const { busId } = useParams<{ busId: string }>()
@@ -92,28 +92,29 @@ export function BusDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 border-b border-[#c9c7b9] pb-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
+          <p className="eyebrow mb-1">Bus Workspace</p>
+          <div className="flex items-baseline gap-2.5">
+            <h1 className="font-editorial text-3xl text-[#252923] tracking-tight">
               {bus?.registration_number ?? 'Bus Dashboard'}
             </h1>
-            {bus?.name && <span className="text-sm text-slate-600">{bus.name}</span>}
+            {bus?.name && <span className="text-sm text-[#62655c]">{bus.name}</span>}
           </div>
-          {bus?.route && <p className="text-xs text-slate-500 mt-0.5">{bus.route}</p>}
+          {bus?.route && <p className="text-xs text-[#62655c] mt-0.5">{bus.route}</p>}
         </div>
 
         <div className="flex items-center gap-2">
           <Link
             to={`/buses/${busId}/settings`}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 border border-[#c9c7b9] bg-[#f7f4ec] px-3 py-2 text-xs font-medium text-[#252923] hover:bg-[#dedfd2]"
           >
             <Settings className="h-3.5 w-3.5" />
             <span>Bus & Team</span>
           </Link>
           <Link
             to={`/buses/${busId}/sheets/new`}
-            className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 bg-[#252923] px-4 py-2 text-xs font-medium text-[#eee9df] hover:bg-[#414c38]"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Enter Today&apos;s Sheet</span>
@@ -124,20 +125,48 @@ export function BusDashboardPage() {
       {loading ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="h-24 rounded-lg bg-white border border-slate-200 animate-pulse" />
+            <div key={n} className="h-24 bg-[#f7f4ec] border border-[#c9c7b9] animate-pulse" />
           ))}
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <StatCard label="This Month Collection" value={formatINR(monthStats.collection)} />
-            <StatCard label="This Month Expense" value={formatINR(monthStats.expense)} />
-            <StatCard
-              label="This Month Balance"
-              value={formatINR(monthStats.balance)}
-              tone={monthStats.balance < 0 ? 'negative' : 'positive'}
-            />
-            <StatCard label="Days Logged" value={monthSheets.length} />
+          <div className="stat-band grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#51584a]">
+            <div className="p-4 sm:p-5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#b2b5a8]">
+                This Month Collection
+              </p>
+              <p className="font-editorial text-2xl sm:text-3xl tabular-nums text-[#eee9df] mt-1.5">
+                {formatINR(monthStats.collection)}
+              </p>
+            </div>
+            <div className="p-4 sm:p-5 stat-band-cell">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#b2b5a8]">
+                This Month Expense
+              </p>
+              <p className="font-editorial text-2xl sm:text-3xl tabular-nums text-[#eee9df] mt-1.5">
+                {formatINR(monthStats.expense)}
+              </p>
+            </div>
+            <div className="p-4 sm:p-5 stat-band-cell">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#b2b5a8]">
+                This Month Balance
+              </p>
+              <p
+                className={`font-editorial text-2xl sm:text-3xl tabular-nums mt-1.5 ${
+                  monthStats.balance < 0 ? 'text-[#d8c4b1]' : 'text-[#d8dccb]'
+                }`}
+              >
+                {formatINR(monthStats.balance)}
+              </p>
+            </div>
+            <div className="p-4 sm:p-5 stat-band-cell">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#b2b5a8]">
+                Days Logged
+              </p>
+              <p className="font-editorial text-2xl sm:text-3xl tabular-nums text-[#eee9df] mt-1.5">
+                {monthSheets.length}
+              </p>
+            </div>
           </div>
 
           {/* Needs Attention */}

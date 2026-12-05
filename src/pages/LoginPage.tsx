@@ -61,7 +61,7 @@ export function LoginPage() {
       } else if (mode === 'verify-otp') {
         const cleanedOtp = otpCode.replace(/\s+/g, '')
         if (cleanedOtp.length < 6) {
-          setErrorMsg('Please enter the 6-digit OTP sent to your email.')
+          setErrorMsg('Please enter the verification OTP sent to your email.')
           return
         }
         const { error } = await verifySignUpOtp(email, cleanedOtp)
@@ -100,30 +100,46 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center px-4 py-12">
-      <div className="mx-auto w-full max-w-sm">
-        <div className="flex items-center gap-2.5 mb-6 justify-center">
-          <span className="h-9 w-9 rounded-lg bg-slate-900 text-white flex items-center justify-center">
-            <BusIcon className="h-5 w-5" />
-          </span>
-          <div>
-            <h1 className="text-lg font-semibold text-slate-900 leading-tight">Manager</h1>
-            <p className="text-xs text-slate-500">Bus Operations & Accounts</p>
+    <div className="min-h-screen paper-stage flex flex-col justify-center px-4 py-12">
+      <div className="relative z-10 mx-auto w-full max-w-md">
+        <div className="flex items-center justify-between border-b border-[#c9c7b9] pb-4 mb-6">
+          <div className="flex items-center gap-3">
+            <span className="h-10 w-10 bg-[#252923] text-[#eee9df] flex items-center justify-center">
+              <BusIcon className="h-5 w-5" />
+            </span>
+            <div>
+              <h1 className="font-editorial text-2xl leading-none tracking-[0.2em] uppercase text-[#252923]">
+                Manager
+              </h1>
+              <p className="mt-1 flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-[#62655c]">
+                <span className="live-dot" aria-hidden="true" />
+                Fleet Operations Archive
+              </p>
+            </div>
           </div>
+          <span className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[#70523a]">
+            Edition 01
+          </span>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg shadow-xs p-6">
-          <h2 className="text-base font-semibold text-slate-900 mb-1">
+        <div className="bg-[#f7f4ec] border border-[#c9c7b9] p-6 sm:p-7">
+          <p className="eyebrow mb-2">
+            {mode === 'signin' && 'Account Access'}
+            {mode === 'signup' && 'New Registration'}
+            {mode === 'verify-otp' && 'Email Confirmation'}
+            {mode === 'forgot' && 'Password Recovery'}
+          </p>
+          <h2 className="font-editorial text-2xl text-[#252923] leading-tight mb-1.5">
             {mode === 'signin' && 'Sign in to your account'}
             {mode === 'signup' && 'Create an owner or manager account'}
             {mode === 'verify-otp' && 'Verify your email OTP'}
             {mode === 'forgot' && 'Reset your password'}
           </h2>
-          <p className="text-xs text-slate-500 mb-5">
-            {mode === 'signin' && 'Same live account across phone and laptop.'}
+          <p className="text-xs text-[#62655c] mb-5">
+            {mode === 'signin' && 'Same live ledger across phone and laptop.'}
             {mode === 'signup' && 'Enter your name, email, and password to receive an email OTP.'}
             {mode === 'verify-otp' &&
-              `Enter the 6-digit code sent to ${email.trim() || 'your email'} to activate your account.`}
+              `Enter the verification code sent to ${email.trim() || 'your email'} to activate your account.`}
             {mode === 'forgot' && 'We will email you a password recovery link.'}
           </p>
 
@@ -233,8 +249,8 @@ export function LoginPage() {
                   maxLength={8}
                   value={otpCode}
                   onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
-                  placeholder="6-digit OTP"
-                  className="w-full rounded-md border border-slate-300 px-3 py-2.5 text-center text-lg font-semibold tracking-[0.3em] text-slate-900 tabular-nums placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+                  placeholder="Enter OTP code"
+                  className="w-full border border-[#9c9e90] bg-[#f7f4ec] px-3 py-2.5 text-center text-lg font-semibold tracking-[0.25em] text-[#252923] tabular-nums placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-[#7f8276] focus:border-[#252923] focus:outline-none"
                 />
               </div>
             )}
