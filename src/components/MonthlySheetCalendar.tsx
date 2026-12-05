@@ -130,7 +130,7 @@ export function MonthlySheetCalendar({
   }
 
   return (
-    <div className="bg-[#f7f4ec] border border-[#c9c7b9] p-2.5 sm:p-3 space-y-2 max-w-2xl">
+    <div className="bg-[#f7f4ec] border border-[#c9c7b9] p-2.5 sm:p-3 space-y-2 w-full">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-[#c9c7b9] pb-2">
         <div>
           <p className="eyebrow">Daily Collection Calendar</p>
