@@ -683,7 +683,9 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
     await expect(page.getByText(/Quarterly Tax due/i)).toHaveCount(0)
     await expect(page.getByText(/This Month Collection/i)).toHaveCount(0)
     await expect(page.getByText(/This Month Expense/i)).toHaveCount(0)
-    await expect(page.getByText(/This Month Balance/i)).toBeVisible()
+    await expect(page.getByText(/Total Balance/i)).toBeVisible()
+    await expect(page.getByText(/Other Expenses Deducted/i)).toBeVisible()
+    await expect(page.getByText(/Net Balance \(Profit\)/i)).toBeVisible()
     await expect(page.getByText(/Daily Collection Calendar/i)).toBeVisible()
     await expect(page.getByTestId('tax-due-dot')).toBeVisible()
 
@@ -733,8 +735,12 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
     await expect(page.getByText('Brake shoe')).toBeVisible()
     await expect(page.getByText('₹4,000').first()).toBeVisible()
 
+    // Confirm Bus Dashboard reflects Total Balance minus Mechanical deduction in Net Balance (Profit)
+    await page.getByRole('link', { name: 'Dashboard', exact: true }).click()
+    await expect(page.getByText('-₹4,000')).toBeVisible()
+
     // Export monthly Excel from Bus & Team (verifies .xlsx download + deduction summary)
-    await page.getByRole('link', { name: 'Bus & Team', exact: true }).click()
+    await page.getByRole('navigation').getByRole('link', { name: 'Bus & Team', exact: true }).click()
     await expect(page.getByText(/Export Monthly Excel/i)).toBeVisible()
     const [download] = await Promise.all([
       page.waitForEvent('download'),

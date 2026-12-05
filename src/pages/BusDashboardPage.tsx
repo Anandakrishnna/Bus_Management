@@ -4,7 +4,14 @@ import { Plus, Settings } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
 import { useRealtimeRefresh } from '../lib/useRealtimeRefresh'
-import type { BusInsurance, DailySheetComputed } from '../types/database'
+import type {
+  BusInsurance,
+  BusTaxRecord,
+  DailySheetComputed,
+  MechanicalWork,
+  NonMechanicalLabor,
+} from '../types/database'
+import { computeMechanicalTotal } from '../lib/businessModules'
 import {
   daysBetween,
   formatDisplayDate,
@@ -26,6 +33,10 @@ export function BusDashboardPage() {
   const [selectedMonth, setSelectedMonth] = useState(currentMonthIST)
   const [loading, setLoading] = useState(true)
   const [monthSheets, setMonthSheets] = useState<DailySheetComputed[]>([])
+  const [monthMechanical, setMonthMechanical] = useState<MechanicalWork[]>([])
+  const [monthLabor, setMonthLabor] = useState<NonMechanicalLabor[]>([])
+  const [monthPaidTax, setMonthPaidTax] = useState<BusTaxRecord[]>([])
+  const [monthInsurance, setMonthInsurance] = useState<BusInsurance[]>([])
   const [recentSheets, setRecentSheets] = useState<DailySheetComputed[]>([])
   const [latestInsurance, setLatestInsurance] = useState<BusInsurance | null>(null)
 
@@ -34,29 +45,59 @@ export function BusDashboardPage() {
     setLoading(true)
     const { start, end } = getMonthDateBounds(selectedMonth)
 
-    const [monthRes, recentRes, insRes] = await Promise.all([
-      supabase
-        .from('daily_sheets_computed')
-        .select('*')
-        .eq('bus_id', busId)
-        .gte('sheet_date', start)
-        .lte('sheet_date', end),
-      supabase
-        .from('daily_sheets_computed')
-        .select('*')
-        .eq('bus_id', busId)
-        .order('sheet_date', { ascending: false })
-        .limit(5),
-      supabase
-        .from('bus_insurance')
-        .select('*')
-        .eq('bus_id', busId)
-        .order('expiry_date', { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-    ])
+    const [monthRes, mechRes, laborRes, paidTaxRes, monthInsRes, recentRes, insRes] =
+      await Promise.all([
+        supabase
+          .from('daily_sheets_computed')
+          .select('*')
+          .eq('bus_id', busId)
+          .gte('sheet_date', start)
+          .lte('sheet_date', end),
+        supabase
+          .from('mechanical_works')
+          .select('*')
+          .eq('bus_id', busId)
+          .gte('work_date', start)
+          .lte('work_date', end),
+        supabase
+          .from('non_mechanical_labor')
+          .select('*')
+          .eq('bus_id', busId)
+          .gte('work_date', start)
+          .lte('work_date', end),
+        supabase
+          .from('bus_tax_records')
+          .select('*')
+          .eq('bus_id', busId)
+          .eq('status', 'paid')
+          .gte('paid_date', start)
+          .lte('paid_date', end),
+        supabase
+          .from('bus_insurance')
+          .select('*')
+          .eq('bus_id', busId)
+          .gte('start_date', start)
+          .lte('start_date', end),
+        supabase
+          .from('daily_sheets_computed')
+          .select('*')
+          .eq('bus_id', busId)
+          .order('sheet_date', { ascending: false })
+          .limit(5),
+        supabase
+          .from('bus_insurance')
+          .select('*')
+          .eq('bus_id', busId)
+          .order('expiry_date', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ])
 
     setMonthSheets((monthRes.data ?? []) as DailySheetComputed[])
+    setMonthMechanical((mechRes.data ?? []) as MechanicalWork[])
+    setMonthLabor((laborRes.data ?? []) as NonMechanicalLabor[])
+    setMonthPaidTax((paidTaxRes.data ?? []) as BusTaxRecord[])
+    setMonthInsurance((monthInsRes.data ?? []) as BusInsurance[])
     setRecentSheets((recentRes.data ?? []) as DailySheetComputed[])
     setLatestInsurance((insRes.data as BusInsurance | null) ?? null)
     setLoading(false)
@@ -69,10 +110,29 @@ export function BusDashboardPage() {
   useRealtimeRefresh(`dashboard-${busId ?? 'none'}`, Boolean(busId), loadDashboard)
 
   const today = getTodayIST()
-  const monthBalance = useMemo(
-    () => monthSheets.reduce((sum, s) => sum + (Number(s.balance) || 0), 0),
+  const round2 = (n: number) => Math.round((Number.isFinite(n) ? n : 0) * 100) / 100
+
+  const totalBalance = useMemo(
+    () => round2(monthSheets.reduce((sum, s) => sum + (Number(s.balance) || 0), 0)),
     [monthSheets]
   )
+  const deductions = useMemo(() => {
+    const mechanical = round2(
+      monthMechanical.reduce(
+        (sum, m) => sum + computeMechanicalTotal(Number(m.part_cost), Number(m.labor_cost)),
+        0
+      )
+    )
+    const labor = round2(monthLabor.reduce((sum, l) => sum + (Number(l.cost) || 0), 0))
+    const tax = round2(monthPaidTax.reduce((sum, t) => sum + (Number(t.amount) || 0), 0))
+    const insurance = round2(
+      monthInsurance.reduce((sum, i) => sum + (Number(i.premium_amount) || 0), 0)
+    )
+    const total = round2(mechanical + labor + tax + insurance)
+    return { mechanical, labor, tax, insurance, total }
+  }, [monthInsurance, monthLabor, monthMechanical, monthPaidTax])
+
+  const netBalance = round2(totalBalance - deductions.total)
   const calendarSummary = useMemo(
     () => buildMonthCalendar(selectedMonth, monthSheets, today),
     [monthSheets, selectedMonth, today]
@@ -132,19 +192,44 @@ export function BusDashboardPage() {
         </div>
       ) : (
         <>
-          <div className="stat-band w-full grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#51584a]">
+          <div className="stat-band w-full grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#51584a]">
             <div className="px-3.5 py-2.5 sm:px-4 sm:py-3">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#b2b5a8]">
                 {selectedMonth === currentMonthIST
-                  ? 'This Month Balance'
-                  : `${formatMonthHeading(selectedMonth)} Balance`}
+                  ? 'Total Balance'
+                  : `${formatMonthHeading(selectedMonth)} Total`}
+              </p>
+              <p className="font-editorial text-xl sm:text-2xl tabular-nums text-[#eee9df] mt-0.5">
+                {formatINR(totalBalance)}
+              </p>
+              <p className="text-[10px] text-[#b2b5a8] mt-0.5">
+                After daily tyre &amp; sheet exp
+              </p>
+            </div>
+            <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 stat-band-cell">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#b2b5a8]">
+                Other Expenses Deducted
+              </p>
+              <p className="font-editorial text-xl sm:text-2xl tabular-nums text-[#d8c4b1] mt-0.5">
+                {deductions.total > 0 ? `-${formatINR(deductions.total)}` : formatINR(0)}
+              </p>
+              <p className="text-[10px] text-[#b2b5a8] mt-0.5 truncate">
+                Mech, labor, tax &amp; insurance
+              </p>
+            </div>
+            <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 stat-band-cell">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#b2b5a8]">
+                Net Balance (Profit)
               </p>
               <p
                 className={`font-editorial text-xl sm:text-2xl tabular-nums mt-0.5 ${
-                  monthBalance < 0 ? 'text-[#d8c4b1]' : 'text-[#d8dccb]'
+                  netBalance < 0 ? 'text-[#d8c4b1]' : 'text-[#d8dccb]'
                 }`}
               >
-                {formatINR(monthBalance)}
+                {formatINR(netBalance)}
+              </p>
+              <p className="text-[10px] text-[#b2b5a8] mt-0.5">
+                Profit after all deductions
               </p>
             </div>
             <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 stat-band-cell">
@@ -157,23 +242,10 @@ export function BusDashboardPage() {
                   / {calendarSummary.daysInMonth}
                 </span>
               </p>
-            </div>
-            <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 stat-band-cell">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#b2b5a8]">
-                {calendarSummary.isMonthEnded ? 'Bus Did Not Run' : 'Unmarked Past Days'}
-              </p>
-              <p
-                className={`font-editorial text-xl sm:text-2xl tabular-nums mt-0.5 ${
-                  (calendarSummary.isMonthEnded
-                    ? calendarSummary.notRunDays
-                    : calendarSummary.unmarkedPastDays) > 0
-                    ? 'text-[#d8c4b1]'
-                    : 'text-[#d8dccb]'
-                }`}
-              >
+              <p className="text-[10px] text-[#b2b5a8] mt-0.5">
                 {calendarSummary.isMonthEnded
-                  ? calendarSummary.notRunDays
-                  : calendarSummary.unmarkedPastDays}
+                  ? `${calendarSummary.notRunDays} bus did not run`
+                  : `${calendarSummary.unmarkedPastDays} unmarked past`}
               </p>
             </div>
           </div>
