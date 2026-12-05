@@ -116,11 +116,25 @@ describe('monthlyExcelExport', () => {
           updated_at: '',
         },
       ],
+      tyreResoles: [
+        {
+          id: 'tr1',
+          tyre_id: 'ty1',
+          bus_id: 'b1',
+          case_number: 2,
+          case_type: 'resole',
+          event_date: '2026-12-03',
+          amount: 1500,
+          serial_number: 'MRF-101',
+          notes: '1st Resole',
+          created_at: '',
+        },
+      ],
     })
 
     // Whole Collection Balance = 5795 + 5145 = 10940
-    // Deductions = 4000 (mech) + 500 (labor) + 2000 (tax) + 1000 (ins) = 7500
-    // Final Net Balance = 10940 - 7500 = 3440
+    // Deductions = 4000 (mech) + 500 (labor) + 2000 (tax) + 1000 (ins) + 1500 (tyre resole) = 9000
+    // Final Net Balance = 10940 - 9000 = 1940
     expect(matrices.summary.daysLogged).toBe(2)
     expect(matrices.summary.totalCollection).toBe(19000)
     expect(matrices.summary.totalSheetExpense).toBe(8060)
@@ -129,12 +143,13 @@ describe('monthlyExcelExport', () => {
     expect(matrices.summary.nonMechanicalTotal).toBe(500)
     expect(matrices.summary.taxPaidTotal).toBe(2000)
     expect(matrices.summary.insuranceTotal).toBe(1000)
-    expect(matrices.summary.totalDeductions).toBe(7500)
-    expect(matrices.summary.finalNetBalance).toBe(3440)
+    expect(matrices.summary.tyreResoleTotal).toBe(1500)
+    expect(matrices.summary.totalDeductions).toBe(9000)
+    expect(matrices.summary.finalNetBalance).toBe(1940)
 
     // Verify daily sheet rows end with Total, Deduction, and Final Net Balance rows
     const lastRow = matrices.dailySheetRows[matrices.dailySheetRows.length - 1]
     expect(lastRow[0]).toBe('FINAL NET BALANCE')
-    expect(lastRow[lastRow.length - 1]).toBe(3440)
+    expect(lastRow[lastRow.length - 1]).toBe(1940)
   })
 })

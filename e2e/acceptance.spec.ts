@@ -49,6 +49,7 @@ interface MockDb {
     bus_id: string
     position_label: string
     purchase_date: string | null
+    purchase_amount: number | null
     serial_number: string | null
     case_number: number
     notes: string | null
@@ -60,7 +61,9 @@ interface MockDb {
     tyre_id: string
     bus_id: string
     case_number: number
+    case_type: 'initial' | 'resole'
     event_date: string
+    amount: number
     serial_number: string | null
     notes: string | null
     created_at: string
@@ -216,6 +219,7 @@ function createInitialDb(): MockDb {
         bus_id: 'bus-1',
         position_label: 'Front Left',
         purchase_date: '2026-01-15',
+        purchase_amount: 22000,
         serial_number: 'MRF-1001',
         case_number: 1,
         notes: 'Original fitment',
@@ -229,7 +233,9 @@ function createInitialDb(): MockDb {
         tyre_id: 'tyre-1',
         bus_id: 'bus-1',
         case_number: 1,
+        case_type: 'initial',
         event_date: '2026-01-15',
+        amount: 0,
         serial_number: 'MRF-1001',
         notes: 'Original fitment',
         created_at: '2026-01-15T00:00:00Z',
@@ -717,13 +723,15 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
     await page.getByRole('button', { name: /save tax record/i }).click()
     await expect(page.getByText('₹15,000').first()).toBeVisible()
 
-    // AT-8: Tyre case increment preserves prior case history
+    // AT-8: Tyre resole with date & amount preserves prior life history
     await page.getByRole('link', { name: 'Tyres', exact: true }).click()
-    await page.getByRole('button', { name: /log new case/i }).click()
+    await page.getByRole('button', { name: /add resole/i }).click()
+    await page.getByLabel(/resole amount/i).fill('2500')
     await page.getByLabel(/^notes/i).fill('Hot retread Kochi')
-    await page.getByRole('button', { name: /save case 2/i }).click()
+    await page.getByRole('button', { name: /save resole \(case 2\)/i }).click()
     await expect(page.getByText('Case 2', { exact: true }).first()).toBeVisible()
-    await expect(page.getByText('Original fitment')).toBeVisible()
+    await expect(page.getByText('Original fitment', { exact: true })).toBeVisible()
+    await expect(page.getByText(/Whole Life Summary:/i)).toBeVisible()
 
     // AT-9: Mechanical work computes part_cost + labor_cost
     await page.getByRole('link', { name: 'Mechanical', exact: true }).click()
@@ -735,9 +743,9 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
     await expect(page.getByText('Brake shoe')).toBeVisible()
     await expect(page.getByText('₹4,000').first()).toBeVisible()
 
-    // Confirm Bus Dashboard reflects Total Balance minus Mechanical deduction in Net Balance (Profit)
+    // Confirm Bus Dashboard reflects Total Balance minus Mechanical + Tyre Resole (₹4,000 + ₹2,500 = ₹6,500)
     await page.getByRole('link', { name: 'Dashboard', exact: true }).click()
-    await expect(page.getByText('-₹4,000')).toBeVisible()
+    await expect(page.getByText('-₹6,500')).toBeVisible()
 
     // Export monthly Excel from Bus & Team (verifies .xlsx download + deduction summary)
     await page.getByRole('navigation').getByRole('link', { name: 'Bus & Team', exact: true }).click()

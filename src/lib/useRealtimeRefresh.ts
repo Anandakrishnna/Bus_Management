@@ -11,7 +11,7 @@ export function useRealtimeRefresh(
   onRefresh: () => void
 ) {
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled || typeof supabase.channel !== 'function') return
 
     let timeoutId: number | undefined
     const scheduleRefresh = () => {
@@ -41,6 +41,11 @@ export function useRealtimeRefresh(
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'bus_tyres' },
+        scheduleRefresh
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'bus_tyre_cases' },
         scheduleRefresh
       )
       .on(

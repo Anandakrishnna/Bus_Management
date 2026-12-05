@@ -178,6 +178,7 @@ describe('Phase 4 reports & admin analytics', () => {
         sheetExpense: 6655,
         sheetBalance: 5345,
         mechanicalCost: 2500,
+        tyreModuleCost: 0,
         nonMechanicalCost: 300,
         taxPaidCost: 1000,
         insurancePremiumCost: 500,

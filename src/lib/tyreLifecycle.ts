@@ -1,0 +1,153 @@
+import { daysBetween } from './format'
+import type { BusTyre, BusTyreCase, TyreCaseType } from '../types/database'
+
+export interface TyreLifecycleStage {
+  id: string | null
+  caseNumber: number
+  caseType: TyreCaseType
+  stageLabel: string
+  eventDate: string | null
+  amount: number
+  durationDays: number | null
+  isActiveStage: boolean
+  serialNumber: string | null
+  notes: string | null
+}
+
+export interface TyreLifecycleSummary {
+  startDate: string | null
+  totalAgeDays: number | null
+  currentStageDays: number | null
+  resoleCount: number
+  lastResoleDate: string | null
+  purchaseCost: number
+  resoleCostTotal: number
+  totalLifecycleCost: number
+  stages: TyreLifecycleStage[]
+}
+
+function round2(n: number): number {
+  return Math.round((Number.isFinite(n) ? n : 0) * 100) / 100
+}
+
+export function isResoleCase(c: Pick<BusTyreCase, 'case_number' | 'case_type'>): boolean {
+  return c.case_type === 'resole' || c.case_number > 1
+}
+
+export function getOrdinalResoleLabel(resoleIndex: number): string {
+  const n = Math.max(1, Math.floor(resoleIndex))
+  const mod100 = n % 100
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th Resole`
+  switch (n % 10) {
+    case 1:
+      return `${n}st Resole`
+    case 2:
+      return `${n}nd Resole`
+    case 3:
+      return `${n}rd Resole`
+    default:
+      return `${n}th Resole`
+  }
+}
+
+export function formatTyreDuration(days: number | null): string {
+  if (days === null || !Number.isFinite(days)) return '—'
+  const safe = Math.max(0, Math.round(days))
+  if (safe < 30) return `${safe}d`
+  if (safe < 365) {
+    const months = Math.floor(safe / 30)
+    const remDays = safe % 30
+    return remDays > 0 ? `${months}m ${remDays}d` : `${months}m`
+  }
+  const years = Math.floor(safe / 365)
+  const months = Math.floor((safe % 365) / 30)
+  return months > 0 ? `${years}y ${months}m` : `${years}y`
+}
+
+export function computeTyreLifecycle(
+  tyre: Pick<BusTyre, 'purchase_date' | 'purchase_amount' | 'case_number' | 'serial_number' | 'notes'>,
+  cases: BusTyreCase[],
+  todayIST: string
+): TyreLifecycleSummary {
+  const sortedCases = [...cases].sort(
+    (a, b) => a.case_number - b.case_number || a.event_date.localeCompare(b.event_date)
+  )
+
+  const purchaseCost = round2(Number(tyre.purchase_amount) || 0)
+  const resoleCases = sortedCases.filter((c) => isResoleCase(c))
+  const resoleCount =
+    resoleCases.length > 0 ? resoleCases.length : Math.max(0, tyre.case_number - 1)
+  const resoleCostTotal = round2(
+    resoleCases.reduce((sum, c) => sum + (Number(c.amount) || 0), 0)
+  )
+  const totalLifecycleCost = round2(purchaseCost + resoleCostTotal)
+
+  const stages: TyreLifecycleStage[] = []
+  if (sortedCases.length === 0) {
+    const startDate = tyre.purchase_date ?? null
+    const age = startDate ? Math.max(0, daysBetween(startDate, todayIST)) : null
+    stages.push({
+      id: null,
+      caseNumber: tyre.case_number,
+      caseType: tyre.case_number > 1 ? 'resole' : 'initial',
+      stageLabel:
+        tyre.case_number > 1 ? getOrdinalResoleLabel(tyre.case_number - 1) : 'Original Fitment',
+      eventDate: startDate,
+      amount: purchaseCost,
+      durationDays: age,
+      isActiveStage: true,
+      serialNumber: tyre.serial_number,
+      notes: tyre.notes,
+    })
+  } else {
+    let resoleCounter = 0
+    for (let i = 0; i < sortedCases.length; i += 1) {
+      const curr = sortedCases[i]
+      const next = sortedCases[i + 1]
+      const resole = isResoleCase(curr)
+      if (resole) resoleCounter += 1
+
+      const endIso = next?.event_date || todayIST
+      const durationDays = curr.event_date
+        ? Math.max(0, daysBetween(curr.event_date, endIso))
+        : null
+
+      const stageAmount = resole
+        ? round2(Number(curr.amount) || 0)
+        : round2(Number(curr.amount) || purchaseCost)
+
+      stages.push({
+        id: curr.id,
+        caseNumber: curr.case_number,
+        caseType: resole ? 'resole' : 'initial',
+        stageLabel: resole ? getOrdinalResoleLabel(resoleCounter) : 'Original Fitment',
+        eventDate: curr.event_date,
+        amount: stageAmount,
+        durationDays,
+        isActiveStage: i === sortedCases.length - 1,
+        serialNumber: curr.serial_number,
+        notes: curr.notes,
+      })
+    }
+  }
+
+  const startDate = tyre.purchase_date ?? stages[0]?.eventDate ?? null
+  const totalAgeDays = startDate ? Math.max(0, daysBetween(startDate, todayIST)) : null
+  const latestStage = stages[stages.length - 1]
+  const currentStageDays = latestStage?.eventDate
+    ? Math.max(0, daysBetween(latestStage.eventDate, todayIST))
+    : null
+  const lastResole = resoleCases[resoleCases.length - 1]
+
+  return {
+    startDate,
+    totalAgeDays,
+    currentStageDays,
+    resoleCount,
+    lastResoleDate: lastResole?.event_date ?? null,
+    purchaseCost,
+    resoleCostTotal,
+    totalLifecycleCost,
+    stages,
+  }
+}

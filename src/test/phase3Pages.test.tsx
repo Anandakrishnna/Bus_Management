@@ -67,6 +67,14 @@ vi.mock('../lib/supabase', () => ({
         }),
       }
     },
+    channel: () => {
+      const ch = {
+        on: () => ch,
+        subscribe: () => ch,
+      }
+      return ch
+    },
+    removeChannel: vi.fn(),
   },
 }))
 
@@ -145,13 +153,14 @@ describe('Phase 3 pages UI flows', () => {
     expect(await screen.findByText(/Current policy expires in 10 days/i)).toBeInTheDocument()
   })
 
-  it('TyresPage logs a new retread case while preserving prior case history', async () => {
+  it('TyresPage logs a new resole with date and amount while preserving prior life history', async () => {
     mockTableState.bus_tyres = [
       {
         id: 'tyre-1',
         bus_id: 'bus-1',
         position_label: 'Front Left',
         purchase_date: '2026-01-10',
+        purchase_amount: 20000,
         serial_number: 'MRF-101',
         case_number: 1,
         notes: 'Original',
@@ -165,7 +174,9 @@ describe('Phase 3 pages UI flows', () => {
         tyre_id: 'tyre-1',
         bus_id: 'bus-1',
         case_number: 1,
+        case_type: 'initial',
         event_date: '2026-01-10',
+        amount: 0,
         serial_number: 'MRF-101',
         notes: 'Original fitment',
         created_at: '',
@@ -181,13 +192,19 @@ describe('Phase 3 pages UI flows', () => {
       </MemoryRouter>
     )
 
-    const logCaseBtn = await screen.findByRole('button', { name: /log new case/i })
-    fireEvent.click(logCaseBtn)
+    const addResoleBtn = await screen.findByRole('button', { name: /add resole/i })
+    fireEvent.click(addResoleBtn)
 
+    fireEvent.change(screen.getByLabelText(/date of resole/i), {
+      target: { value: '2026-12-01' },
+    })
+    fireEvent.change(screen.getByLabelText(/resole amount/i), {
+      target: { value: '8500' },
+    })
     fireEvent.change(screen.getByLabelText(/^notes/i), {
       target: { value: 'First hot retread' },
     })
-    fireEvent.click(screen.getByRole('button', { name: /save case 2/i }))
+    fireEvent.click(screen.getByRole('button', { name: /save resole \(case 2\)/i }))
 
     await waitFor(() => {
       expect(mockInsert).toHaveBeenCalledWith(
@@ -195,6 +212,9 @@ describe('Phase 3 pages UI flows', () => {
         expect.objectContaining({
           tyre_id: 'tyre-1',
           case_number: 2,
+          case_type: 'resole',
+          event_date: '2026-12-01',
+          amount: 8500,
           notes: 'First hot retread',
         })
       )
@@ -205,8 +225,9 @@ describe('Phase 3 pages UI flows', () => {
       )
     })
 
-    // Case 1 history remains visible in expanded timeline
+    // Case 1 history and whole-life spend remain visible in expanded timeline
     expect(screen.getByText('Original fitment')).toBeInTheDocument()
+    expect(screen.getByText(/Whole Life Summary:/i)).toBeInTheDocument()
   })
 
   it('MechanicalPage computes part_cost + labor_cost live total', async () => {

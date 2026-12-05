@@ -98,6 +98,7 @@ export interface BusTyre {
   bus_id: string
   position_label: string
   purchase_date: string | null
+  purchase_amount: number | null
   serial_number: string | null
   case_number: number
   notes: string | null
@@ -105,12 +106,16 @@ export interface BusTyre {
   updated_at: string
 }
 
+export type TyreCaseType = 'initial' | 'resole'
+
 export interface BusTyreCase {
   id: string
   tyre_id: string
   bus_id: string
   case_number: number
+  case_type: TyreCaseType
   event_date: string
+  amount: number
   serial_number: string | null
   notes: string | null
   created_at: string

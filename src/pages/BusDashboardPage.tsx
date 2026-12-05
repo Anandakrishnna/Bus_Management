@@ -7,11 +7,14 @@ import { useRealtimeRefresh } from '../lib/useRealtimeRefresh'
 import type {
   BusInsurance,
   BusTaxRecord,
+  BusTyre,
+  BusTyreCase,
   DailySheetComputed,
   MechanicalWork,
   NonMechanicalLabor,
 } from '../types/database'
 import { computeMechanicalTotal } from '../lib/businessModules'
+import { isResoleCase } from '../lib/tyreLifecycle'
 import {
   daysBetween,
   formatDisplayDate,
@@ -37,6 +40,8 @@ export function BusDashboardPage() {
   const [monthLabor, setMonthLabor] = useState<NonMechanicalLabor[]>([])
   const [monthPaidTax, setMonthPaidTax] = useState<BusTaxRecord[]>([])
   const [monthInsurance, setMonthInsurance] = useState<BusInsurance[]>([])
+  const [monthTyreCases, setMonthTyreCases] = useState<BusTyreCase[]>([])
+  const [monthTyrePurchases, setMonthTyrePurchases] = useState<BusTyre[]>([])
   const [recentSheets, setRecentSheets] = useState<DailySheetComputed[]>([])
   const [latestInsurance, setLatestInsurance] = useState<BusInsurance | null>(null)
 
@@ -45,8 +50,17 @@ export function BusDashboardPage() {
     setLoading(true)
     const { start, end } = getMonthDateBounds(selectedMonth)
 
-    const [monthRes, mechRes, laborRes, paidTaxRes, monthInsRes, recentRes, insRes] =
-      await Promise.all([
+    const [
+      monthRes,
+      mechRes,
+      laborRes,
+      paidTaxRes,
+      monthInsRes,
+      tyreCasesRes,
+      tyrePurchasesRes,
+      recentRes,
+      insRes,
+    ] = await Promise.all([
         supabase
           .from('daily_sheets_computed')
           .select('*')
@@ -79,6 +93,18 @@ export function BusDashboardPage() {
           .gte('start_date', start)
           .lte('start_date', end),
         supabase
+          .from('bus_tyre_cases')
+          .select('*')
+          .eq('bus_id', busId)
+          .gte('event_date', start)
+          .lte('event_date', end),
+        supabase
+          .from('bus_tyres')
+          .select('*')
+          .eq('bus_id', busId)
+          .gte('purchase_date', start)
+          .lte('purchase_date', end),
+        supabase
           .from('daily_sheets_computed')
           .select('*')
           .eq('bus_id', busId)
@@ -98,6 +124,8 @@ export function BusDashboardPage() {
     setMonthLabor((laborRes.data ?? []) as NonMechanicalLabor[])
     setMonthPaidTax((paidTaxRes.data ?? []) as BusTaxRecord[])
     setMonthInsurance((monthInsRes.data ?? []) as BusInsurance[])
+    setMonthTyreCases((tyreCasesRes.data ?? []) as BusTyreCase[])
+    setMonthTyrePurchases((tyrePurchasesRes.data ?? []) as BusTyre[])
     setRecentSheets((recentRes.data ?? []) as DailySheetComputed[])
     setLatestInsurance((insRes.data as BusInsurance | null) ?? null)
     setLoading(false)
@@ -128,9 +156,16 @@ export function BusDashboardPage() {
     const insurance = round2(
       monthInsurance.reduce((sum, i) => sum + (Number(i.premium_amount) || 0), 0)
     )
-    const total = round2(mechanical + labor + tax + insurance)
-    return { mechanical, labor, tax, insurance, total }
-  }, [monthInsurance, monthLabor, monthMechanical, monthPaidTax])
+    const tyreResoles = round2(
+      monthTyreCases.reduce((sum, c) => sum + (isResoleCase(c) ? Number(c.amount) || 0 : 0), 0)
+    )
+    const tyrePurchases = round2(
+      monthTyrePurchases.reduce((sum, t) => sum + (Number(t.purchase_amount) || 0), 0)
+    )
+    const tyres = round2(tyreResoles + tyrePurchases)
+    const total = round2(mechanical + labor + tax + insurance + tyres)
+    return { mechanical, labor, tax, insurance, tyres, total }
+  }, [monthInsurance, monthLabor, monthMechanical, monthPaidTax, monthTyreCases, monthTyrePurchases])
 
   const netBalance = round2(totalBalance - deductions.total)
   const calendarSummary = useMemo(
@@ -214,7 +249,7 @@ export function BusDashboardPage() {
                 {deductions.total > 0 ? `-${formatINR(deductions.total)}` : formatINR(0)}
               </p>
               <p className="text-[10px] text-[#b2b5a8] mt-0.5 truncate">
-                Mech, labor, tax &amp; insurance
+                Mech, tyre resole, labor, tax &amp; ins.
               </p>
             </div>
             <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 stat-band-cell">

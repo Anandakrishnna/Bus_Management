@@ -10,6 +10,8 @@ import type {
   BusMember,
   BusRole,
   BusTaxRecord,
+  BusTyre,
+  BusTyreCase,
   DailySheetComputed,
   DailySheetCustomField,
   MechanicalWork,
@@ -237,45 +239,66 @@ export function BusSettingsPage() {
     setExportMsg(null)
     try {
       const { start, end } = getMonthDateBounds(exportMonth)
-      const [sheetsRes, mechRes, laborRes, taxRes, insRes] = await Promise.all([
-        supabase
-          .from('daily_sheets_computed')
-          .select('*')
-          .eq('bus_id', busId)
-          .gte('sheet_date', start)
-          .lte('sheet_date', end)
-          .order('sheet_date', { ascending: true }),
-        supabase
-          .from('mechanical_works')
-          .select('*')
-          .eq('bus_id', busId)
-          .gte('work_date', start)
-          .lte('work_date', end)
-          .order('work_date', { ascending: true }),
-        supabase
-          .from('non_mechanical_labor')
-          .select('*')
-          .eq('bus_id', busId)
-          .gte('work_date', start)
-          .lte('work_date', end)
-          .order('work_date', { ascending: true }),
-        supabase
-          .from('bus_tax_records')
-          .select('*')
-          .eq('bus_id', busId)
-          .eq('status', 'paid')
-          .gte('paid_date', start)
-          .lte('paid_date', end),
-        supabase
-          .from('bus_insurance')
-          .select('*')
-          .eq('bus_id', busId)
-          .gte('start_date', start)
-          .lte('start_date', end),
-      ])
+      const [sheetsRes, mechRes, laborRes, taxRes, insRes, tyreCasesRes, tyrePurchasesRes] =
+        await Promise.all([
+          supabase
+            .from('daily_sheets_computed')
+            .select('*')
+            .eq('bus_id', busId)
+            .gte('sheet_date', start)
+            .lte('sheet_date', end)
+            .order('sheet_date', { ascending: true }),
+          supabase
+            .from('mechanical_works')
+            .select('*')
+            .eq('bus_id', busId)
+            .gte('work_date', start)
+            .lte('work_date', end)
+            .order('work_date', { ascending: true }),
+          supabase
+            .from('non_mechanical_labor')
+            .select('*')
+            .eq('bus_id', busId)
+            .gte('work_date', start)
+            .lte('work_date', end)
+            .order('work_date', { ascending: true }),
+          supabase
+            .from('bus_tax_records')
+            .select('*')
+            .eq('bus_id', busId)
+            .eq('status', 'paid')
+            .gte('paid_date', start)
+            .lte('paid_date', end),
+          supabase
+            .from('bus_insurance')
+            .select('*')
+            .eq('bus_id', busId)
+            .gte('start_date', start)
+            .lte('start_date', end),
+          supabase
+            .from('bus_tyre_cases')
+            .select('*')
+            .eq('bus_id', busId)
+            .gte('event_date', start)
+            .lte('event_date', end)
+            .order('event_date', { ascending: true }),
+          supabase
+            .from('bus_tyres')
+            .select('*')
+            .eq('bus_id', busId)
+            .gte('purchase_date', start)
+            .lte('purchase_date', end)
+            .order('purchase_date', { ascending: true }),
+        ])
 
       const firstErr =
-        sheetsRes.error || mechRes.error || laborRes.error || taxRes.error || insRes.error
+        sheetsRes.error ||
+        mechRes.error ||
+        laborRes.error ||
+        taxRes.error ||
+        insRes.error ||
+        tyreCasesRes.error ||
+        tyrePurchasesRes.error
       if (firstErr) {
         setExportMsg({ tone: 'error', text: firstErr.message })
         return
@@ -305,6 +328,8 @@ export function BusSettingsPage() {
         nonMechanicalLabor: (laborRes.data ?? []) as NonMechanicalLabor[],
         taxRecords: (taxRes.data ?? []) as BusTaxRecord[],
         insurancePolicies: (insRes.data ?? []) as BusInsurance[],
+        tyreResoles: (tyreCasesRes.data ?? []) as BusTyreCase[],
+        tyrePurchases: (tyrePurchasesRes.data ?? []) as BusTyre[],
       })
 
       setExportMsg({

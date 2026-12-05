@@ -1,7 +1,10 @@
 import { computeMechanicalTotal } from './businessModules'
+import { isResoleCase } from './tyreLifecycle'
 import type {
   BusInsurance,
   BusTaxRecord,
+  BusTyre,
+  BusTyreCase,
   BusWithRole,
   DailySheetComputed,
   MechanicalWork,
@@ -16,6 +19,8 @@ export interface ReportDataBundle {
   nonMechanicalLabor: NonMechanicalLabor[]
   taxRecords: BusTaxRecord[]
   insurancePolicies: BusInsurance[]
+  tyreResoles?: BusTyreCase[]
+  tyrePurchases?: BusTyre[]
 }
 
 export interface BusProfitabilityRow {
@@ -28,6 +33,7 @@ export interface BusProfitabilityRow {
   sheetExpense: number
   sheetBalance: number
   mechanicalCost: number
+  tyreModuleCost: number
   nonMechanicalCost: number
   taxPaidCost: number
   insurancePremiumCost: number
@@ -66,6 +72,7 @@ export function buildBusProfitabilityRows(bundle: ReportDataBundle): BusProfitab
       sheetExpense: 0,
       sheetBalance: 0,
       mechanicalCost: 0,
+      tyreModuleCost: 0,
       nonMechanicalCost: 0,
       taxPaidCost: 0,
       insurancePremiumCost: 0,
@@ -112,9 +119,25 @@ export function buildBusProfitabilityRows(bundle: ReportDataBundle): BusProfitab
     )
   }
 
+  for (const t of bundle.tyrePurchases ?? []) {
+    const row = map.get(t.bus_id)
+    if (!row) continue
+    row.tyreModuleCost = round2(row.tyreModuleCost + (Number(t.purchase_amount) || 0))
+  }
+
+  for (const c of bundle.tyreResoles ?? []) {
+    const row = map.get(c.bus_id)
+    if (!row || !isResoleCase(c)) continue
+    row.tyreModuleCost = round2(row.tyreModuleCost + (Number(c.amount) || 0))
+  }
+
   for (const row of map.values()) {
     row.overheadsTotal = round2(
-      row.mechanicalCost + row.nonMechanicalCost + row.taxPaidCost + row.insurancePremiumCost
+      row.mechanicalCost +
+        row.tyreModuleCost +
+        row.nonMechanicalCost +
+        row.taxPaidCost +
+        row.insurancePremiumCost
     )
     row.netProfit = round2(row.sheetBalance - row.overheadsTotal)
   }
@@ -150,13 +173,14 @@ export function buildExpenseBreakdown(
   mechanicalCost: number,
   nonMechanicalCost: number,
   taxPaidCost: number,
-  insurancePremiumCost: number
+  insurancePremiumCost: number,
+  tyreModuleCost = 0
 ): ExpenseCategoryPoint[] {
   const sums = {
     Batha: 0,
     Diesel: 0,
     'Oil & Grease': 0,
-    'Tyre / Spares / Workshop': 0,
+    'Tyre / Spares / Workshop': round2(tyreModuleCost),
     'Stand / Washing / Others': 0,
     'Custom Items': 0,
     'Mechanical & Labor': round2(mechanicalCost + nonMechanicalCost),
@@ -205,6 +229,7 @@ export function generateProfitabilityCsv(rows: BusProfitabilityRow[]): string {
     'Sheet Expense',
     'Sheet Balance',
     'Mechanical Cost',
+    'Tyre Resole & Purchase',
     'Non-Mechanical Labor',
     'Tax Paid',
     'Insurance Premium',
@@ -224,6 +249,7 @@ export function generateProfitabilityCsv(rows: BusProfitabilityRow[]): string {
         r.sheetExpense,
         r.sheetBalance,
         r.mechanicalCost,
+        r.tyreModuleCost,
         r.nonMechanicalCost,
         r.taxPaidCost,
         r.insurancePremiumCost,

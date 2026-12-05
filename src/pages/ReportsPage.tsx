@@ -17,6 +17,8 @@ import { supabase } from '../lib/supabase'
 import type {
   BusInsurance,
   BusTaxRecord,
+  BusTyre,
+  BusTyreCase,
   DailySheetComputed,
   MechanicalWork,
   NonMechanicalLabor,
@@ -64,6 +66,8 @@ export function ReportsPage() {
   const [nonMechanicalLabor, setNonMechanicalLabor] = useState<NonMechanicalLabor[]>([])
   const [taxRecords, setTaxRecords] = useState<BusTaxRecord[]>([])
   const [insurancePolicies, setInsurancePolicies] = useState<BusInsurance[]>([])
+  const [tyreResoles, setTyreResoles] = useState<BusTyreCase[]>([])
+  const [tyrePurchases, setTyrePurchases] = useState<BusTyre[]>([])
 
   useEffect(() => {
     if (!busId) setScope('all')
@@ -109,43 +113,62 @@ export function ReportsPage() {
     setErrorMsg(null)
 
     try {
-      const [sheetsRes, mechRes, laborRes, taxRes, insRes] = await Promise.all([
-        supabase
-          .from('daily_sheets_computed')
-          .select('*')
-          .in('bus_id', targetBusIds)
-          .gte('sheet_date', startDate)
-          .lte('sheet_date', endDate)
-          .order('sheet_date', { ascending: true }),
-        supabase
-          .from('mechanical_works')
-          .select('*')
-          .in('bus_id', targetBusIds)
-          .gte('work_date', startDate)
-          .lte('work_date', endDate),
-        supabase
-          .from('non_mechanical_labor')
-          .select('*')
-          .in('bus_id', targetBusIds)
-          .gte('work_date', startDate)
-          .lte('work_date', endDate),
-        supabase
-          .from('bus_tax_records')
-          .select('*')
-          .in('bus_id', targetBusIds)
-          .eq('status', 'paid')
-          .gte('paid_date', startDate)
-          .lte('paid_date', endDate),
-        supabase
-          .from('bus_insurance')
-          .select('*')
-          .in('bus_id', targetBusIds)
-          .gte('start_date', startDate)
-          .lte('start_date', endDate),
-      ])
+      const [sheetsRes, mechRes, laborRes, taxRes, insRes, tyreCasesRes, tyrePurchasesRes] =
+        await Promise.all([
+          supabase
+            .from('daily_sheets_computed')
+            .select('*')
+            .in('bus_id', targetBusIds)
+            .gte('sheet_date', startDate)
+            .lte('sheet_date', endDate)
+            .order('sheet_date', { ascending: true }),
+          supabase
+            .from('mechanical_works')
+            .select('*')
+            .in('bus_id', targetBusIds)
+            .gte('work_date', startDate)
+            .lte('work_date', endDate),
+          supabase
+            .from('non_mechanical_labor')
+            .select('*')
+            .in('bus_id', targetBusIds)
+            .gte('work_date', startDate)
+            .lte('work_date', endDate),
+          supabase
+            .from('bus_tax_records')
+            .select('*')
+            .in('bus_id', targetBusIds)
+            .eq('status', 'paid')
+            .gte('paid_date', startDate)
+            .lte('paid_date', endDate),
+          supabase
+            .from('bus_insurance')
+            .select('*')
+            .in('bus_id', targetBusIds)
+            .gte('start_date', startDate)
+            .lte('start_date', endDate),
+          supabase
+            .from('bus_tyre_cases')
+            .select('*')
+            .in('bus_id', targetBusIds)
+            .gte('event_date', startDate)
+            .lte('event_date', endDate),
+          supabase
+            .from('bus_tyres')
+            .select('*')
+            .in('bus_id', targetBusIds)
+            .gte('purchase_date', startDate)
+            .lte('purchase_date', endDate),
+        ])
 
       const firstErr =
-        sheetsRes.error || mechRes.error || laborRes.error || taxRes.error || insRes.error
+        sheetsRes.error ||
+        mechRes.error ||
+        laborRes.error ||
+        taxRes.error ||
+        insRes.error ||
+        tyreCasesRes.error ||
+        tyrePurchasesRes.error
       if (firstErr) {
         setErrorMsg(firstErr.message)
         return
@@ -156,6 +179,8 @@ export function ReportsPage() {
       setNonMechanicalLabor((laborRes.data ?? []) as NonMechanicalLabor[])
       setTaxRecords((taxRes.data ?? []) as BusTaxRecord[])
       setInsurancePolicies((insRes.data ?? []) as BusInsurance[])
+      setTyreResoles((tyreCasesRes.data ?? []) as BusTyreCase[])
+      setTyrePurchases((tyrePurchasesRes.data ?? []) as BusTyre[])
     } finally {
       setLoading(false)
     }
@@ -175,6 +200,8 @@ export function ReportsPage() {
       nonMechanicalLabor,
       taxRecords,
       insurancePolicies,
+      tyreResoles,
+      tyrePurchases,
     })
   }, [
     activeBus,
@@ -185,6 +212,8 @@ export function ReportsPage() {
     scope,
     sheets,
     taxRecords,
+    tyrePurchases,
+    tyreResoles,
   ])
 
   const totals = useMemo(() => {
@@ -194,6 +223,7 @@ export function ReportsPage() {
         acc.sheetExpense += r.sheetExpense
         acc.sheetBalance += r.sheetBalance
         acc.mechanicalCost += r.mechanicalCost
+        acc.tyreModuleCost += r.tyreModuleCost
         acc.nonMechanicalCost += r.nonMechanicalCost
         acc.taxPaidCost += r.taxPaidCost
         acc.insurancePremiumCost += r.insurancePremiumCost
@@ -206,6 +236,7 @@ export function ReportsPage() {
         sheetExpense: 0,
         sheetBalance: 0,
         mechanicalCost: 0,
+        tyreModuleCost: 0,
         nonMechanicalCost: 0,
         taxPaidCost: 0,
         insurancePremiumCost: 0,
@@ -228,7 +259,8 @@ export function ReportsPage() {
         totals.mechanicalCost,
         totals.nonMechanicalCost,
         totals.taxPaidCost,
-        totals.insurancePremiumCost
+        totals.insurancePremiumCost,
+        totals.tyreModuleCost
       ),
     [sheets, totals]
   )
@@ -249,7 +281,9 @@ export function ReportsPage() {
     mechanicalWorks.length > 0 ||
     nonMechanicalLabor.length > 0 ||
     taxRecords.length > 0 ||
-    insurancePolicies.length > 0
+    insurancePolicies.length > 0 ||
+    tyreResoles.length > 0 ||
+    tyrePurchases.length > 0
 
   return (
     <div className="space-y-6">
@@ -271,7 +305,7 @@ export function ReportsPage() {
             )}
           </div>
           <p className="text-sm text-slate-500 mt-0.5">
-            Daily sheet performance combined with mechanical, labor, tax, and insurance costs.
+            Daily sheet performance combined with mechanical, tyre resole, labor, tax, and insurance costs.
           </p>
         </div>
 

@@ -1,8 +1,11 @@
 import { computeMechanicalTotal } from './businessModules'
+import { isResoleCase } from './tyreLifecycle'
 import type {
   Bus,
   BusInsurance,
   BusTaxRecord,
+  BusTyre,
+  BusTyreCase,
   DailySheetComputed,
   DailySheetCustomField,
   MechanicalWork,
@@ -18,6 +21,8 @@ export interface MonthlyExportInput {
   nonMechanicalLabor: NonMechanicalLabor[]
   taxRecords: BusTaxRecord[]
   insurancePolicies: BusInsurance[]
+  tyreResoles?: BusTyreCase[]
+  tyrePurchases?: BusTyre[]
 }
 
 export interface MonthlyExportSummary {
@@ -29,6 +34,7 @@ export interface MonthlyExportSummary {
   nonMechanicalTotal: number
   taxPaidTotal: number
   insuranceTotal: number
+  tyreResoleTotal: number
   totalDeductions: number
   finalNetBalance: number
 }
@@ -193,8 +199,22 @@ export function buildMonthlyWorkbookMatrices(input: MonthlyExportInput): Monthly
     insuranceTotal = round2(insuranceTotal + (Number(ins.premium_amount) || 0))
   }
 
+  let tyreResoleTotal = 0
+  const sortedTyrePurchases = [...(input.tyrePurchases ?? [])].sort((a, b) =>
+    (a.purchase_date ?? '').localeCompare(b.purchase_date ?? '')
+  )
+  for (const t of sortedTyrePurchases) {
+    tyreResoleTotal = round2(tyreResoleTotal + (Number(t.purchase_amount) || 0))
+  }
+  const sortedTyreResoles = [...(input.tyreResoles ?? [])]
+    .filter((c) => isResoleCase(c))
+    .sort((a, b) => a.event_date.localeCompare(b.event_date))
+  for (const r of sortedTyreResoles) {
+    tyreResoleTotal = round2(tyreResoleTotal + (Number(r.amount) || 0))
+  }
+
   const totalDeductions = round2(
-    mechanicalTotal + nonMechanicalTotal + taxPaidTotal + insuranceTotal
+    mechanicalTotal + nonMechanicalTotal + taxPaidTotal + insuranceTotal + tyreResoleTotal
   )
   const finalNetBalance = round2(wholeCollectionBalance - totalDeductions)
 
@@ -288,6 +308,7 @@ export function buildMonthlyWorkbookMatrices(input: MonthlyExportInput): Monthly
     ['', ''],
     ['Monthly Deductions (Subtracted from Whole Collection Balance)', 'Amount (INR)'],
     ['Mechanical Service Done (Parts + Labor)', mechanicalTotal],
+    ['Tyre Resole & Purchase Cost', tyreResoleTotal],
     ['Non-Mechanical Labor', nonMechanicalTotal],
     ['Quarterly Tax Paid in Month', taxPaidTotal],
     ['Insurance Premium Paid in Month', insuranceTotal],
@@ -358,6 +379,32 @@ export function buildMonthlyWorkbookMatrices(input: MonthlyExportInput): Monthly
       '',
     ])
   }
+  for (const t of sortedTyrePurchases) {
+    const amt = Number(t.purchase_amount) || 0
+    if (amt <= 0) continue
+    hasOtherExpense = true
+    expensesRows.push([
+      'Tyre Purchase',
+      t.purchase_date ?? '',
+      t.position_label,
+      amt,
+      t.notes ?? '',
+      '',
+    ])
+  }
+  for (const r of sortedTyreResoles) {
+    const amt = Number(r.amount) || 0
+    if (amt <= 0) continue
+    hasOtherExpense = true
+    expensesRows.push([
+      'Tyre Resole',
+      r.event_date,
+      `Case ${r.case_number}${r.serial_number ? ` (#${r.serial_number})` : ''}`,
+      amt,
+      r.notes ?? '',
+      '',
+    ])
+  }
   if (!hasOtherExpense) {
     expensesRows.push(['None recorded in this month', '', '', 0, '', ''])
   }
@@ -384,6 +431,7 @@ export function buildMonthlyWorkbookMatrices(input: MonthlyExportInput): Monthly
       nonMechanicalTotal,
       taxPaidTotal,
       insuranceTotal,
+      tyreResoleTotal,
       totalDeductions,
       finalNetBalance,
     },
