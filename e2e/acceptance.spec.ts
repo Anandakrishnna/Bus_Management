@@ -733,6 +733,16 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
     await expect(page.getByText('Brake shoe')).toBeVisible()
     await expect(page.getByText('₹4,000').first()).toBeVisible()
 
+    // Export monthly Excel from Bus & Team (verifies .xlsx download + deduction summary)
+    await page.getByRole('link', { name: 'Bus & Team', exact: true }).click()
+    await expect(page.getByText(/Export Monthly Excel/i)).toBeVisible()
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: /export excel/i }).click(),
+    ])
+    expect(download.suggestedFilename()).toMatch(/^Bus_KL07AB1234_\d{4}-\d{2}\.xlsx$/)
+    await expect(page.getByText(/Downloaded Excel for/i)).toBeVisible()
+
     // AT-5: Newly created bus saves reg year, brake date, initial insurance, and quarterly tax status
     const yr = getTodayIST().slice(0, 4)
     await page.getByRole('link', { name: /my buses/i }).click()

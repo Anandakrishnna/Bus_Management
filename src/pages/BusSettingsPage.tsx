@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Trash2, UserPlus, Users } from 'lucide-react'
+import { Download, FileSpreadsheet, Trash2, UserPlus, Users } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
-import type { BusMember, BusRole, Profile } from '../types/database'
+import { formatINR, getCurrentMonthIST, getMonthDateBounds } from '../lib/format'
+import { downloadMonthlyExcelReport } from '../lib/monthlyExcelExport'
+import type {
+  BusInsurance,
+  BusMember,
+  BusRole,
+  BusTaxRecord,
+  DailySheetComputed,
+  DailySheetCustomField,
+  MechanicalWork,
+  NonMechanicalLabor,
+  Profile,
+} from '../types/database'
 import { ConfirmModal, WarningBanner } from '../components/ui'
 
 export function BusSettingsPage() {
@@ -35,6 +47,13 @@ export function BusSettingsPage() {
   const [deletingBus, setDeletingBus] = useState(false)
   const [memberToRemove, setMemberToRemove] = useState<BusMember | null>(null)
   const [removingMember, setRemovingMember] = useState(false)
+
+  const currentMonthIST = getCurrentMonthIST()
+  const [exportMonth, setExportMonth] = useState(currentMonthIST)
+  const [exporting, setExporting] = useState(false)
+  const [exportMsg, setExportMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(
+    null
+  )
 
   useEffect(() => {
     if (bus) {
@@ -209,6 +228,91 @@ export function BusSettingsPage() {
       navigate('/', { replace: true })
     } finally {
       setDeletingBus(false)
+    }
+  }
+
+  const handleExportMonthlyExcel = async () => {
+    if (!busId || !bus || !exportMonth) return
+    setExporting(true)
+    setExportMsg(null)
+    try {
+      const { start, end } = getMonthDateBounds(exportMonth)
+      const [sheetsRes, mechRes, laborRes, taxRes, insRes] = await Promise.all([
+        supabase
+          .from('daily_sheets_computed')
+          .select('*')
+          .eq('bus_id', busId)
+          .gte('sheet_date', start)
+          .lte('sheet_date', end)
+          .order('sheet_date', { ascending: true }),
+        supabase
+          .from('mechanical_works')
+          .select('*')
+          .eq('bus_id', busId)
+          .gte('work_date', start)
+          .lte('work_date', end)
+          .order('work_date', { ascending: true }),
+        supabase
+          .from('non_mechanical_labor')
+          .select('*')
+          .eq('bus_id', busId)
+          .gte('work_date', start)
+          .lte('work_date', end)
+          .order('work_date', { ascending: true }),
+        supabase
+          .from('bus_tax_records')
+          .select('*')
+          .eq('bus_id', busId)
+          .eq('status', 'paid')
+          .gte('paid_date', start)
+          .lte('paid_date', end),
+        supabase
+          .from('bus_insurance')
+          .select('*')
+          .eq('bus_id', busId)
+          .gte('start_date', start)
+          .lte('start_date', end),
+      ])
+
+      const firstErr =
+        sheetsRes.error || mechRes.error || laborRes.error || taxRes.error || insRes.error
+      if (firstErr) {
+        setExportMsg({ tone: 'error', text: firstErr.message })
+        return
+      }
+
+      const sheets = (sheetsRes.data ?? []) as DailySheetComputed[]
+      const sheetIds = sheets.map((s) => s.id)
+      let customFields: DailySheetCustomField[] = []
+      if (sheetIds.length > 0) {
+        const { data: cfData, error: cfErr } = await supabase
+          .from('daily_sheet_custom_fields')
+          .select('*')
+          .in('sheet_id', sheetIds)
+        if (cfErr) {
+          setExportMsg({ tone: 'error', text: cfErr.message })
+          return
+        }
+        customFields = (cfData ?? []) as DailySheetCustomField[]
+      }
+
+      const summary = await downloadMonthlyExcelReport({
+        bus,
+        yearMonth: exportMonth,
+        sheets,
+        customFields,
+        mechanicalWorks: (mechRes.data ?? []) as MechanicalWork[],
+        nonMechanicalLabor: (laborRes.data ?? []) as NonMechanicalLabor[],
+        taxRecords: (taxRes.data ?? []) as BusTaxRecord[],
+        insurancePolicies: (insRes.data ?? []) as BusInsurance[],
+      })
+
+      setExportMsg({
+        tone: 'success',
+        text: `Downloaded Excel for ${exportMonth}: Whole Collection Balance ${formatINR(summary.wholeCollectionBalance)} − Monthly Expenses ${formatINR(summary.totalDeductions)} = Net Balance ${formatINR(summary.finalNetBalance)}.`,
+      })
+    } finally {
+      setExporting(false)
     }
   }
 
@@ -401,6 +505,45 @@ export function BusSettingsPage() {
             })}
           </div>
         )}
+      </div>
+
+      {/* Export Monthly Excel */}
+      <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+        <div className="flex items-center gap-2">
+          <FileSpreadsheet className="h-4 w-4 text-slate-600" />
+          <h2 className="text-sm font-semibold text-slate-900">Export Monthly Excel (.xlsx)</h2>
+        </div>
+        <p className="text-xs text-slate-500">
+          Downloads all daily collection sheets for the selected month along with mechanical works,
+          other monthly expenses, and the net balance after deducting all expenses from the whole
+          collection balance.
+        </p>
+
+        {exportMsg && <WarningBanner tone={exportMsg.tone}>{exportMsg.text}</WarningBanner>}
+
+        <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+          <div>
+            <label htmlFor="export-month" className="block text-xs font-medium text-slate-700 mb-1">
+              Select Month
+            </label>
+            <input
+              id="export-month"
+              type="month"
+              value={exportMonth}
+              onChange={(e) => setExportMonth(e.target.value || currentMonthIST)}
+              className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+            />
+          </div>
+          <button
+            type="button"
+            disabled={exporting || !exportMonth}
+            onClick={handleExportMonthlyExcel}
+            className="inline-flex items-center justify-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>{exporting ? 'Preparing Excel…' : 'Export Excel (.xlsx)'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Danger Zone */}
