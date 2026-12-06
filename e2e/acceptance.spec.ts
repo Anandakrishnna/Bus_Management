@@ -736,6 +736,12 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
     await page.getByRole('button', { name: /save sheet/i }).click()
     await expect(page.getByText(/Saved sheet/i)).toBeVisible()
 
+    // Sheets page shows Highest Collection & Highest Balance with full data and no calendar
+    await page.getByRole('link', { name: 'Sheets', exact: true }).click()
+    await expect(page.getByText(/Highest Collection in Month/i)).toBeVisible()
+    await expect(page.getByText(/Highest Balance in Month/i)).toBeVisible()
+    await expect(page.getByText(/Daily Collection Calendar/i)).toHaveCount(0)
+
     // AT-6: Marking tax Paid requires paid_date and updates status
     await page.getByRole('link', { name: 'Tax', exact: true }).click()
     await expect(page.getByText(/Quarterly Tax due/i).first()).toBeVisible()
