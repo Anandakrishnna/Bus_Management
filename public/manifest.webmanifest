@@ -1,6 +1,6 @@
 {
-  "name": "Manager — Bus Business Operations",
-  "short_name": "Manager",
+  "name": "BusBase — Bus Business Operations",
+  "short_name": "BusBase",
   "description": "Multi-bus daily collection sheets, quarterly tax, insurance, tyre, mechanical & business profitability workspace.",
   "start_url": "/",
   "scope": "/",

@@ -109,7 +109,7 @@ export function LoginPage() {
             </span>
             <div>
               <h1 className="font-editorial text-2xl leading-none tracking-[0.2em] uppercase text-[#252923]">
-                Manager
+                BusBase
               </h1>
               <p className="mt-1 flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-[#62655c]">
                 <span className="live-dot" aria-hidden="true" />
@@ -299,7 +299,7 @@ export function LoginPage() {
           <div className="mt-5 pt-4 border-t border-slate-200 text-center text-xs text-slate-600">
             {mode === 'signin' ? (
               <>
-                New to Manager?{' '}
+                New to BusBase?{' '}
                 <button
                   type="button"
                   onClick={() => switchMode('signup')}

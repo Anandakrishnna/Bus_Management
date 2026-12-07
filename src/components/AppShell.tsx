@@ -95,7 +95,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </span>
             <span className="flex flex-col">
               <span className="font-editorial text-lg leading-none tracking-[0.18em] uppercase text-[#252923]">
-                Manager
+                BusBase
               </span>
               <span className="mt-1 flex items-center gap-1.5 text-[8px] font-semibold uppercase tracking-[0.16em] text-[#62655c]">
                 <span className="live-dot" aria-hidden="true" />
@@ -252,7 +252,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <BusIcon className="h-4 w-4" />
           </span>
           <span className="font-editorial text-lg tracking-[0.12em] uppercase truncate max-w-[200px]">
-            {activeBus ? activeBus.registration_number : 'Manager'}
+            {activeBus ? activeBus.registration_number : 'BusBase'}
           </span>
         </Link>
         <button
