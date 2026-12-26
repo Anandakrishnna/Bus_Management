@@ -1,76 +1,79 @@
 @import "tailwindcss";
 
 @theme {
-  /* Archival Vellum & Olive-Charcoal Palette (inspired by indusdecoded.vercel.app) */
-  --color-white: #f7f4ec;
-  --color-slate-50: #eee9df;
-  --color-slate-100: #e5e0d3;
-  --color-slate-200: #c9c7b9;
-  --color-slate-300: #b2b0a1;
-  --color-slate-400: #7f8276;
-  --color-slate-500: #62655c;
-  --color-slate-600: #52564d;
-  --color-slate-700: #3d4139;
-  --color-slate-800: #414c38;
-  --color-slate-900: #252923;
+  /* Modern Forest-Pine & Crisp Mint-Slate SaaS Palette */
+  --color-white: #ffffff;
+  --color-slate-50: #f4f7f6;
+  --color-slate-100: #ebf1ee;
+  --color-slate-200: #e2e9e6;
+  --color-slate-300: #cbd6d1;
+  --color-slate-400: #8ca099;
+  --color-slate-500: #60746d;
+  --color-slate-600: #465a53;
+  --color-slate-700: #29423a;
+  --color-slate-800: #163830;
+  --color-slate-900: #0d2621;
 
-  /* Sage Moss Positive Scale */
-  --color-emerald-50: #e6eadc;
-  --color-emerald-200: #b5bfa3;
-  --color-emerald-700: #4d5d40;
-  --color-emerald-800: #3a4830;
+  /* Emerald / Teal Positive Scale */
+  --color-emerald-50: #ecfdf5;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-600: #059669;
+  --color-emerald-700: #047857;
+  --color-emerald-800: #065f46;
 
-  /* Terracotta / Clay Warning & Accent Scale */
-  --color-amber-50: #efe2d4;
-  --color-amber-200: #d8c4b1;
-  --color-amber-300: #c4a78c;
-  --color-amber-700: #87472e;
-  --color-amber-900: #5e301d;
+  /* Warm Gold / Amber Warning & Brand Accent Scale */
+  --color-amber-50: #fef9e7;
+  --color-amber-100: #fdf0c4;
+  --color-amber-200: #f5da88;
+  --color-amber-300: #ecc352;
+  --color-amber-600: #c88d17;
+  --color-amber-700: #9f6d0d;
+  --color-amber-900: #664207;
 
-  /* Warm Rust Error Scale */
-  --color-red-50: #f3dfd8;
-  --color-red-200: #d4a392;
-  --color-red-600: #9a4d32;
-  --color-red-700: #823c23;
-  --color-red-800: #692e19;
+  /* Rose / Red Negative Scale */
+  --color-red-50: #fef2f2;
+  --color-red-200: #fecaca;
+  --color-red-600: #dc2626;
+  --color-red-700: #b91c1c;
+  --color-red-800: #991b1b;
 
-  /* Sharp 0px Editorial Geometry */
-  --radius: 0px;
-  --radius-xs: 0px;
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
-  --radius-2xl: 0px;
+  /* Crisp Modern Rounded Geometry */
+  --radius: 0.5rem;
+  --radius-xs: 0.25rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1rem;
 }
 
 :root {
-  --paper: #eee9df;
-  --paper-card: #f7f4ec;
-  --paper-muted: #e1e2d5;
-  --sage-card: #d8dccb;
-  --clay-card: #d8c4b1;
-  --ink: #252923;
-  --ink-hover: #414c38;
-  --muted: #62655c;
-  --accent: #9a4d32;
-  --sage: #65715a;
-  --hairline: #c9c7b9;
-  --hairline-strong: #9c9e90;
-  --focus-ring: #945034;
+  --canvas: #f4f7f6;
+  --surface: #ffffff;
+  --surface-muted: #ebf1ee;
+  --sidebar-bg: #0d2621;
+  --sidebar-hover: #163a32;
+  --sidebar-active: #1b463c;
+  --brand-gold: #dfb032;
+  --brand-teal: #0f766e;
+  --ink: #0d2621;
+  --muted: #60746d;
+  --hairline: #e2e9e6;
+  --focus-ring: #0f766e;
 }
 
 @layer base {
   html {
-    background-color: var(--paper);
+    background-color: var(--canvas);
     color: var(--ink);
   }
 
   body {
-    font-family: "Helvetica Neue", Arial, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    font-size: 15px;
-    line-height: 1.55;
-    background-color: var(--paper);
+    font-family: "Inter", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    background-color: var(--canvas);
     color: var(--ink);
     -webkit-font-smoothing: antialiased;
   }
@@ -79,14 +82,14 @@
   h2,
   h3,
   .font-editorial {
-    font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
-    font-weight: 400;
-    letter-spacing: -0.025em;
+    font-family: "Inter", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.02em;
   }
 
   ::selection {
-    background-color: #c5cab6;
-    color: #1d211c;
+    background-color: #cde7df;
+    color: #0d2621;
   }
 
   :focus-visible {
@@ -101,38 +104,28 @@
 
 .paper-stage {
   position: relative;
-  background: radial-gradient(at 48% 40%, #d0d1be 0%, #e0dfd0 50%, #e8e5da 78%, #eee9df 100%);
-}
-
-.paper-stage::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.22;
-  background-image:
-    repeating-linear-gradient(0deg, transparent 0 59px, #9b9e89 59px 60px),
-    repeating-linear-gradient(90deg, transparent 0 59px, #9b9e89 59px 60px);
+  background: radial-gradient(at 25% 15%, #e5f1ed 0%, #eff5f3 42%, #f4f7f6 100%);
 }
 
 .stat-band {
-  background-color: var(--ink);
-  color: var(--paper);
-  border: 1px solid var(--ink);
+  background-color: #ffffff;
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+  border-radius: 0.75rem;
 }
 
 .stat-band-cell + .stat-band-cell {
-  border-color: #51584a;
+  border-color: var(--hairline);
 }
 
 .eyebrow {
-  font-family: "Helvetica Neue", Arial, ui-sans-serif, sans-serif;
-  font-size: 10px;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 11px;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1.4;
   text-transform: uppercase;
-  letter-spacing: 0.16em;
-  color: #70523a;
+  letter-spacing: 0.08em;
+  color: #60746d;
 }
 
 .live-dot {
@@ -140,5 +133,5 @@
   width: 6px;
   height: 6px;
   border-radius: 9999px;
-  background-color: #626e52;
+  background-color: #10b981;
 }

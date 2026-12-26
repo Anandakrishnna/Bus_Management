@@ -20,6 +20,7 @@ import { TaxPage } from './pages/TaxPage'
 import { InsurancePage } from './pages/InsurancePage'
 import { TyresPage } from './pages/TyresPage'
 import { MechanicalPage } from './pages/MechanicalPage'
+import { BreakPage } from './pages/BreakPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { AdminAnalyticsPage } from './pages/AdminAnalyticsPage'
 
@@ -140,6 +141,14 @@ function AppRoutes() {
               element={
                 <AppShell>
                   <ReportsPage />
+                </AppShell>
+              }
+            />
+            <Route
+              path="break"
+              element={
+                <AppShell>
+                  <BreakPage />
                 </AppShell>
               }
             />

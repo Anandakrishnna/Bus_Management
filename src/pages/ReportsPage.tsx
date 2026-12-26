@@ -15,6 +15,7 @@ import { Download, FileSpreadsheet } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
 import type {
+  BusBreakExpense,
   BusInsurance,
   BusTaxRecord,
   BusTyre,
@@ -68,6 +69,7 @@ export function ReportsPage() {
   const [insurancePolicies, setInsurancePolicies] = useState<BusInsurance[]>([])
   const [tyreResoles, setTyreResoles] = useState<BusTyreCase[]>([])
   const [tyrePurchases, setTyrePurchases] = useState<BusTyre[]>([])
+  const [breakExpenses, setBreakExpenses] = useState<BusBreakExpense[]>([])
 
   useEffect(() => {
     if (!busId) setScope('all')
@@ -113,7 +115,7 @@ export function ReportsPage() {
     setErrorMsg(null)
 
     try {
-      const [sheetsRes, mechRes, laborRes, taxRes, insRes, tyreCasesRes, tyrePurchasesRes] =
+      const [sheetsRes, mechRes, laborRes, taxRes, insRes, tyreCasesRes, tyrePurchasesRes, breakExpRes] =
         await Promise.all([
           supabase
             .from('daily_sheets_computed')
@@ -159,6 +161,12 @@ export function ReportsPage() {
             .in('bus_id', targetBusIds)
             .gte('purchase_date', startDate)
             .lte('purchase_date', endDate),
+          supabase
+            .from('bus_break_expenses')
+            .select('*')
+            .in('bus_id', targetBusIds)
+            .gte('expense_date', startDate)
+            .lte('expense_date', endDate),
         ])
 
       const firstErr =
@@ -168,7 +176,8 @@ export function ReportsPage() {
         taxRes.error ||
         insRes.error ||
         tyreCasesRes.error ||
-        tyrePurchasesRes.error
+        tyrePurchasesRes.error ||
+        breakExpRes.error
       if (firstErr) {
         setErrorMsg(firstErr.message)
         return
@@ -181,6 +190,7 @@ export function ReportsPage() {
       setInsurancePolicies((insRes.data ?? []) as BusInsurance[])
       setTyreResoles((tyreCasesRes.data ?? []) as BusTyreCase[])
       setTyrePurchases((tyrePurchasesRes.data ?? []) as BusTyre[])
+      setBreakExpenses((breakExpRes.data ?? []) as BusBreakExpense[])
     } finally {
       setLoading(false)
     }
@@ -202,9 +212,11 @@ export function ReportsPage() {
       insurancePolicies,
       tyreResoles,
       tyrePurchases,
+      breakExpenses,
     })
   }, [
     activeBus,
+    breakExpenses,
     insurancePolicies,
     mechanicalWorks,
     nonMechanicalLabor,
@@ -227,6 +239,7 @@ export function ReportsPage() {
         acc.nonMechanicalCost += r.nonMechanicalCost
         acc.taxPaidCost += r.taxPaidCost
         acc.insurancePremiumCost += r.insurancePremiumCost
+        acc.breakExpenseCost += r.breakExpenseCost ?? 0
         acc.overheadsTotal += r.overheadsTotal
         acc.netProfit += r.netProfit
         return acc
@@ -240,6 +253,7 @@ export function ReportsPage() {
         nonMechanicalCost: 0,
         taxPaidCost: 0,
         insurancePremiumCost: 0,
+        breakExpenseCost: 0,
         overheadsTotal: 0,
         netProfit: 0,
       }
@@ -260,7 +274,8 @@ export function ReportsPage() {
         totals.nonMechanicalCost,
         totals.taxPaidCost,
         totals.insurancePremiumCost,
-        totals.tyreModuleCost
+        totals.tyreModuleCost,
+        totals.breakExpenseCost
       ),
     [sheets, totals]
   )
@@ -283,7 +298,8 @@ export function ReportsPage() {
     taxRecords.length > 0 ||
     insurancePolicies.length > 0 ||
     tyreResoles.length > 0 ||
-    tyrePurchases.length > 0
+    tyrePurchases.length > 0 ||
+    breakExpenses.length > 0
 
   return (
     <div className="space-y-6">
@@ -428,22 +444,22 @@ export function ReportsPage() {
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={timeSeries}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#c9c7b9" />
-                      <XAxis dataKey="period" tick={{ fontSize: 11, fill: '#62655c' }} />
-                      <YAxis tick={{ fontSize: 11, fill: '#62655c' }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e9e6" vertical={false} />
+                      <XAxis dataKey="period" tick={{ fontSize: 11, fill: '#60746d' }} axisLine={false} tickLine={false} />
+                      <YAxis tick={{ fontSize: 11, fill: '#60746d' }} axisLine={false} tickLine={false} />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: '#f7f4ec',
-                          border: '1px solid #c9c7b9',
-                          borderRadius: '0px',
-                          color: '#252923',
+                          backgroundColor: '#ffffff',
+                          border: '1px solid #e2e9e6',
+                          borderRadius: '10px',
+                          color: '#0d2621',
                         }}
                         formatter={(value: number) => formatINR(Number(value))}
                       />
                       <Legend wrapperStyle={{ fontSize: '12px' }} />
-                      <Bar dataKey="collection" name="Collection" fill="#252923" radius={[0, 0, 0, 0]} />
-                      <Bar dataKey="expense" name="Expense" fill="#9a4d32" radius={[0, 0, 0, 0]} />
-                      <Bar dataKey="balance" name="Balance" fill="#66775c" radius={[0, 0, 0, 0]} />
+                      <Bar dataKey="collection" name="Collection" fill="#0d2621" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="expense" name="Expense" fill="#dc2626" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="balance" name="Balance" fill="#0f766e" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -463,28 +479,30 @@ export function ReportsPage() {
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={expenseBreakdown} layout="vertical" margin={{ left: 8 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#c9c7b9" />
-                      <XAxis type="number" tick={{ fontSize: 11, fill: '#62655c' }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e9e6" horizontal={false} />
+                      <XAxis type="number" tick={{ fontSize: 11, fill: '#60746d' }} axisLine={false} tickLine={false} />
                       <YAxis
                         type="category"
                         dataKey="category"
                         width={115}
-                        tick={{ fontSize: 10, fill: '#3d4139' }}
+                        tick={{ fontSize: 10, fill: '#29423a' }}
+                        axisLine={false}
+                        tickLine={false}
                       />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: '#f7f4ec',
-                          border: '1px solid #c9c7b9',
-                          borderRadius: '0px',
-                          color: '#252923',
+                          backgroundColor: '#ffffff',
+                          border: '1px solid #e2e9e6',
+                          borderRadius: '10px',
+                          color: '#0d2621',
                         }}
                         formatter={(value: number) => formatINR(Number(value))}
                       />
-                      <Bar dataKey="amount" name="Amount" radius={[0, 0, 0, 0]}>
+                      <Bar dataKey="amount" name="Amount" radius={[0, 4, 4, 0]}>
                         {expenseBreakdown.map((entry, idx) => (
                           <Cell
                             key={entry.category}
-                            fill={idx % 3 === 0 ? '#252923' : idx % 3 === 1 ? '#66775c' : '#9a4d32'}
+                            fill={idx % 3 === 0 ? '#0d2621' : idx % 3 === 1 ? '#0f766e' : '#dfb032'}
                           />
                         ))}
                       </Bar>
@@ -504,25 +522,27 @@ export function ReportsPage() {
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={busRows}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#c9c7b9" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e9e6" vertical={false} />
                     <XAxis
                       dataKey="registrationNumber"
-                      tick={{ fontSize: 11, fill: '#3d4139' }}
+                      tick={{ fontSize: 11, fill: '#29423a' }}
+                      axisLine={false}
+                      tickLine={false}
                     />
-                    <YAxis tick={{ fontSize: 11, fill: '#62655c' }} />
+                    <YAxis tick={{ fontSize: 11, fill: '#60746d' }} axisLine={false} tickLine={false} />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: '#f7f4ec',
-                        border: '1px solid #c9c7b9',
-                        borderRadius: '0px',
-                        color: '#252923',
+                        backgroundColor: '#ffffff',
+                        border: '1px solid #e2e9e6',
+                        borderRadius: '10px',
+                        color: '#0d2621',
                       }}
                       formatter={(value: number) => formatINR(Number(value))}
                     />
                     <Legend wrapperStyle={{ fontSize: '12px' }} />
-                    <Bar dataKey="collection" name="Collection" fill="#252923" radius={[0, 0, 0, 0]} />
-                    <Bar dataKey="sheetExpense" name="Sheet Expense" fill="#9a4d32" radius={[0, 0, 0, 0]} />
-                    <Bar dataKey="netProfit" name="Net P&L" fill="#66775c" radius={[0, 0, 0, 0]} />
+                    <Bar dataKey="collection" name="Collection" fill="#0d2621" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="sheetExpense" name="Sheet Expense" fill="#dc2626" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="netProfit" name="Net P&L" fill="#0f766e" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

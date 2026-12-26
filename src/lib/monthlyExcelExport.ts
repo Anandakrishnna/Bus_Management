@@ -2,6 +2,7 @@ import { computeMechanicalTotal } from './businessModules'
 import { isResoleCase } from './tyreLifecycle'
 import type {
   Bus,
+  BusBreakExpense,
   BusInsurance,
   BusTaxRecord,
   BusTyre,
@@ -23,6 +24,7 @@ export interface MonthlyExportInput {
   insurancePolicies: BusInsurance[]
   tyreResoles?: BusTyreCase[]
   tyrePurchases?: BusTyre[]
+  breakExpenses?: BusBreakExpense[]
 }
 
 export interface MonthlyExportSummary {
@@ -35,6 +37,7 @@ export interface MonthlyExportSummary {
   taxPaidTotal: number
   insuranceTotal: number
   tyreResoleTotal: number
+  breakExpenseTotal: number
   totalDeductions: number
   finalNetBalance: number
 }
@@ -213,8 +216,21 @@ export function buildMonthlyWorkbookMatrices(input: MonthlyExportInput): Monthly
     tyreResoleTotal = round2(tyreResoleTotal + (Number(r.amount) || 0))
   }
 
+  let breakExpenseTotal = 0
+  const sortedBreakExpenses = [...(input.breakExpenses ?? [])].sort((a, b) =>
+    a.expense_date.localeCompare(b.expense_date)
+  )
+  for (const b of sortedBreakExpenses) {
+    breakExpenseTotal = round2(breakExpenseTotal + (Number(b.amount) || 0))
+  }
+
   const totalDeductions = round2(
-    mechanicalTotal + nonMechanicalTotal + taxPaidTotal + insuranceTotal + tyreResoleTotal
+    mechanicalTotal +
+      nonMechanicalTotal +
+      taxPaidTotal +
+      insuranceTotal +
+      tyreResoleTotal +
+      breakExpenseTotal
   )
   const finalNetBalance = round2(wholeCollectionBalance - totalDeductions)
 
@@ -312,6 +328,7 @@ export function buildMonthlyWorkbookMatrices(input: MonthlyExportInput): Monthly
     ['Non-Mechanical Labor', nonMechanicalTotal],
     ['Quarterly Tax Paid in Month', taxPaidTotal],
     ['Insurance Premium Paid in Month', insuranceTotal],
+    ['Break Work & Shop Expenses', breakExpenseTotal],
     ['Total Monthly Expenses Deducted', totalDeductions],
     ['', ''],
     ['Final Net Balance (Whole Collection Balance - Monthly Expenses)', finalNetBalance],
@@ -405,6 +422,17 @@ export function buildMonthlyWorkbookMatrices(input: MonthlyExportInput): Monthly
       '',
     ])
   }
+  for (const b of sortedBreakExpenses) {
+    hasOtherExpense = true
+    expensesRows.push([
+      'Break Work & Shop',
+      b.expense_date,
+      `${b.work_type} (${b.shop_name})`,
+      Number(b.amount) || 0,
+      b.notes ?? '',
+      '',
+    ])
+  }
   if (!hasOtherExpense) {
     expensesRows.push(['None recorded in this month', '', '', 0, '', ''])
   }
@@ -432,6 +460,7 @@ export function buildMonthlyWorkbookMatrices(input: MonthlyExportInput): Monthly
       taxPaidTotal,
       insuranceTotal,
       tyreResoleTotal,
+      breakExpenseTotal,
       totalDeductions,
       finalNetBalance,
     },

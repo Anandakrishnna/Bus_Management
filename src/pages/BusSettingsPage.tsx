@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase'
 import { formatINR, getCurrentMonthIST, getMonthDateBounds } from '../lib/format'
 import { downloadMonthlyExcelReport } from '../lib/monthlyExcelExport'
 import type {
+  BusBreakExpense,
   BusInsurance,
   BusMember,
   BusRole,
@@ -239,7 +240,7 @@ export function BusSettingsPage() {
     setExportMsg(null)
     try {
       const { start, end } = getMonthDateBounds(exportMonth)
-      const [sheetsRes, mechRes, laborRes, taxRes, insRes, tyreCasesRes, tyrePurchasesRes] =
+      const [sheetsRes, mechRes, laborRes, taxRes, insRes, tyreCasesRes, tyrePurchasesRes, breakExpRes] =
         await Promise.all([
           supabase
             .from('daily_sheets_computed')
@@ -289,6 +290,13 @@ export function BusSettingsPage() {
             .gte('purchase_date', start)
             .lte('purchase_date', end)
             .order('purchase_date', { ascending: true }),
+          supabase
+            .from('bus_break_expenses')
+            .select('*')
+            .eq('bus_id', busId)
+            .gte('expense_date', start)
+            .lte('expense_date', end)
+            .order('expense_date', { ascending: true }),
         ])
 
       const firstErr =
@@ -298,7 +306,8 @@ export function BusSettingsPage() {
         taxRes.error ||
         insRes.error ||
         tyreCasesRes.error ||
-        tyrePurchasesRes.error
+        tyrePurchasesRes.error ||
+        breakExpRes.error
       if (firstErr) {
         setExportMsg({ tone: 'error', text: firstErr.message })
         return
@@ -330,6 +339,7 @@ export function BusSettingsPage() {
         insurancePolicies: (insRes.data ?? []) as BusInsurance[],
         tyreResoles: (tyreCasesRes.data ?? []) as BusTyreCase[],
         tyrePurchases: (tyrePurchasesRes.data ?? []) as BusTyre[],
+        breakExpenses: (breakExpRes.data ?? []) as BusBreakExpense[],
       })
 
       setExportMsg({

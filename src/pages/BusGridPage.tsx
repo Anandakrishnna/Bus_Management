@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Bus as BusIcon,
   CalendarClock,
+  FileSpreadsheet,
   Plus,
   Settings,
   ShieldAlert,
@@ -26,8 +27,15 @@ interface BusCardSummary {
   insuranceAlert: { label: string; expired: boolean } | null
 }
 
+function getGreeting(): string {
+  const hour = new Date().getHours()
+  if (hour < 12) return 'Good morning'
+  if (hour < 17) return 'Good afternoon'
+  return 'Good evening'
+}
+
 export function BusGridPage() {
-  const { buses, membershipsLoading, refreshMemberships } = useAuth()
+  const { user, buses, membershipsLoading, refreshMemberships } = useAuth()
   const currentYearIST = Number(getTodayIST().slice(0, 4))
   const [showCreate, setShowCreate] = useState(false)
   const [regNo, setRegNo] = useState('')
@@ -42,6 +50,11 @@ export function BusGridPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [summaryError, setSummaryError] = useState<string | null>(null)
   const [summaries, setSummaries] = useState<Record<string, BusCardSummary>>({})
+
+  const displayName =
+    (user?.user_metadata?.full_name as string | undefined)?.trim() ||
+    user?.email?.split('@')[0] ||
+    'Operator'
 
   useEffect(() => {
     let cancelled = false
@@ -183,24 +196,40 @@ export function BusGridPage() {
     }
   }
 
+  const hasOwnedBus = buses.some((b) => b.role === 'owner')
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 border-b border-[#c9c7b9] pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <p className="eyebrow mb-1">Bus Directory</p>
-          <h1 className="font-editorial text-3xl text-[#252923] tracking-tight">My Buses</h1>
-          <p className="text-sm text-[#62655c] mt-1">
-            Select a bus to open its workspace, or register a new bus.
+          <p className="eyebrow mb-0.5">Fleet Directory · My Buses</p>
+          <h1 className="text-2xl sm:text-[26px] font-bold text-[#0d2621] tracking-tight">
+            {getGreeting()}, {displayName}
+          </h1>
+          <p className="text-xs text-[#60746d] mt-0.5">
+            Select a bus to open its workspace, or register a new bus to your fleet.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowCreate((v) => !v)}
-          className="inline-flex items-center justify-center gap-2 bg-[#252923] px-4 py-2.5 text-xs font-medium uppercase tracking-[0.08em] text-[#eee9df] hover:bg-[#414c38] transition-colors cursor-pointer self-start sm:self-auto"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Add Bus</span>
-        </button>
+
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {hasOwnedBus && (
+            <Link
+              to="/reports"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd6d1] bg-white px-3.5 py-2 text-xs font-medium text-[#0d2621] hover:bg-[#ebf1ee] transition-colors"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              <span>Total Report</span>
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowCreate((v) => !v)}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0d2621] px-4 py-2 text-xs font-semibold text-white hover:bg-[#163830] shadow-xs transition-colors cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add Bus</span>
+          </button>
+        </div>
       </div>
 
       {summaryError && <WarningBanner tone="error">{summaryError}</WarningBanner>}
@@ -208,9 +237,9 @@ export function BusGridPage() {
       {showCreate && (
         <form
           onSubmit={handleCreateBus}
-          className="bg-white border border-slate-200 rounded-lg p-5 space-y-4"
+          className="bg-white border border-[#e2e9e6] rounded-xl shadow-xs p-5 space-y-4"
         >
-          <h2 className="text-sm font-semibold text-slate-900">Register New Bus</h2>
+          <h2 className="text-sm font-bold text-[#0d2621]">Register New Bus</h2>
           {errorMsg && <WarningBanner tone="error">{errorMsg}</WarningBanner>}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
@@ -224,7 +253,7 @@ export function BusGridPage() {
                 value={regNo}
                 onChange={(e) => setRegNo(e.target.value)}
                 placeholder="KL 07 AB 1234"
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm uppercase focus:border-slate-900 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-slate-900 focus:outline-none"
               />
             </div>
             <div>
@@ -237,7 +266,7 @@ export function BusGridPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Sreedevi Travels"
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
               />
             </div>
             <div>
@@ -251,7 +280,7 @@ export function BusGridPage() {
                 value={route}
                 onChange={(e) => setRoute(e.target.value)}
                 placeholder="e.g. Kochi – Thrissur"
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
               />
             </div>
           </div>
@@ -270,7 +299,7 @@ export function BusGridPage() {
                 value={regYear}
                 onChange={(e) => setRegYear(e.target.value)}
                 placeholder="e.g. 2019"
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-slate-900 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-slate-900 focus:outline-none"
               />
             </div>
             <div>
@@ -283,7 +312,7 @@ export function BusGridPage() {
                 required
                 value={brakeDate}
                 onChange={(e) => setBrakeDate(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
               />
             </div>
             <div>
@@ -296,7 +325,7 @@ export function BusGridPage() {
                 required
                 value={insStartDate}
                 onChange={(e) => setInsStartDate(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
               />
             </div>
             <div>
@@ -310,7 +339,7 @@ export function BusGridPage() {
                 min={insStartDate || undefined}
                 value={insEndDate}
                 onChange={(e) => setInsEndDate(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
               />
             </div>
             <div>
@@ -322,7 +351,7 @@ export function BusGridPage() {
                 required
                 value={lastTaxPaidDueDate}
                 onChange={(e) => setLastTaxPaidDueDate(e.target.value)}
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-slate-900 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-slate-900 focus:outline-none"
               >
                 <option value="">Select quarter...</option>
                 <option value={`${currentYearIST - 1}-11-14`}>
@@ -347,14 +376,14 @@ export function BusGridPage() {
             <button
               type="button"
               onClick={() => setShowCreate(false)}
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-md bg-slate-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+              className="rounded-lg bg-slate-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
             >
               {saving ? 'Saving…' : 'Save Bus'}
             </button>
@@ -365,19 +394,19 @@ export function BusGridPage() {
       {membershipsLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2, 3].map((n) => (
-            <div key={n} className="h-36 rounded-lg bg-white border border-slate-200 animate-pulse" />
+            <div key={n} className="h-44 rounded-xl bg-white border border-[#e2e9e6] animate-pulse" />
           ))}
         </div>
       ) : buses.length === 0 ? (
         <EmptyState
-          icon={<BusIcon className="h-8 w-8" />}
+          icon={<BusIcon className="h-6 w-6" />}
           title="No buses linked yet"
           description="Add your first bus as an owner, or ask an existing bus owner to attach your registered email as a co-owner or manager."
           action={
             <button
               type="button"
               onClick={() => setShowCreate(true)}
-              className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0d2621] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#163830] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Add your first bus</span>
@@ -397,17 +426,17 @@ export function BusGridPage() {
             return (
               <div
                 key={bus.id}
-                className="bg-[#f7f4ec] border border-[#c9c7b9] p-5 hover:border-[#252923] transition-colors flex flex-col justify-between gap-4"
+                className="bg-white border border-[#e2e9e6] rounded-xl p-5 hover:border-[#0d2621] hover:shadow-sm transition-all flex flex-col justify-between gap-4"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <Link to={targetPath} className="min-w-0 flex-1">
-                      <p className="font-editorial text-xl text-[#252923] tracking-tight truncate">
+                      <p className="text-lg font-bold text-[#0d2621] tracking-tight truncate">
                         {bus.registration_number}
                       </p>
-                      {bus.name && <p className="text-sm text-[#3d4139] mt-0.5 truncate">{bus.name}</p>}
+                      {bus.name && <p className="text-sm font-medium text-[#29423a] mt-0.5 truncate">{bus.name}</p>}
                       {(bus.route || bus.registration_year) && (
-                        <p className="text-xs text-[#62655c] mt-0.5 truncate">
+                        <p className="text-xs text-[#60746d] mt-0.5 truncate">
                           {[bus.route, bus.registration_year ? `Reg. ${bus.registration_year}` : null]
                             .filter(Boolean)
                             .join(' · ')}
@@ -415,14 +444,14 @@ export function BusGridPage() {
                       )}
                     </Link>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.12em] px-2 py-0.5 border border-[#c9c7b9] bg-[#e1e2d5] text-[#252923]">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.08em] px-2.5 py-0.5 rounded-full border border-[#e2e9e6] bg-[#ebf1ee] text-[#0d2621]">
                         {bus.role}
                       </span>
                       {bus.role === 'owner' && (
                         <Link
                           to={`/buses/${bus.id}/settings`}
                           aria-label={`Settings for ${bus.registration_number}`}
-                          className="p-1 text-[#62655c] hover:text-[#252923] hover:bg-[#e1e2d5]"
+                          className="p-1.5 rounded-lg text-[#60746d] hover:text-[#0d2621] hover:bg-[#ebf1ee]"
                         >
                           <Settings className="h-4 w-4" />
                         </Link>
@@ -431,24 +460,24 @@ export function BusGridPage() {
                   </div>
 
                   {bus.role === 'owner' && summary && (
-                    <div className="bg-[#d8dccb] border border-[#b5bfa3] px-3.5 py-2.5 flex items-center justify-between">
+                    <div className="bg-[#f4f7f6] border border-[#e2e9e6] rounded-lg px-3.5 py-2.5 flex items-center justify-between">
                       <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#48513f]">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#60746d]">
                           This Month Balance
                         </p>
                         <p
-                          className={`font-editorial text-lg tabular-nums ${
-                            summary.monthBalance < 0 ? 'text-[#9a4d32]' : 'text-[#252923]'
+                          className={`text-lg font-bold tabular-nums ${
+                            summary.monthBalance < 0 ? 'text-[#b91c1c]' : 'text-[#047857]'
                           }`}
                         >
                           {formatINR(summary.monthBalance)}
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#48513f]">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#60746d]">
                           Sheets
                         </p>
-                        <p className="font-editorial text-lg tabular-nums text-[#252923]">
+                        <p className="text-lg font-bold tabular-nums text-[#0d2621]">
                           {summary.sheetsCount}
                         </p>
                       </div>
@@ -460,10 +489,10 @@ export function BusGridPage() {
                       <div className="space-y-1.5">
                         {summary?.insuranceAlert && (
                           <div
-                            className={`flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1.5 border ${
+                            className={`flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1.5 rounded-lg border ${
                               summary.insuranceAlert.expired
-                                ? 'bg-[#f3dfd8] border-[#d4a392] text-[#823c23]'
-                                : 'bg-[#efe2d4] border-[#c4a78c] text-[#87472e]'
+                                ? 'bg-[#fef2f2] border-[#fecaca] text-[#b91c1c]'
+                                : 'bg-[#fef9e7] border-[#f5da88] text-[#9f6d0d]'
                             }`}
                           >
                             <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
@@ -472,10 +501,10 @@ export function BusGridPage() {
                         )}
                         {brakeDiff !== null && brakeDiff <= 30 && (
                           <div
-                            className={`flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1.5 border ${
+                            className={`flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1.5 rounded-lg border ${
                               brakeDiff < 0
-                                ? 'bg-[#f3dfd8] border-[#d4a392] text-[#823c23]'
-                                : 'bg-[#efe2d4] border-[#c4a78c] text-[#87472e]'
+                                ? 'bg-[#fef2f2] border-[#fecaca] text-[#b91c1c]'
+                                : 'bg-[#fef9e7] border-[#f5da88] text-[#9f6d0d]'
                             }`}
                           >
                             <CalendarClock className="h-3.5 w-3.5 shrink-0" />
@@ -494,7 +523,7 @@ export function BusGridPage() {
 
                 <Link
                   to={targetPath}
-                  className="flex items-center justify-between text-xs font-medium text-slate-700 pt-3 border-t border-slate-100 hover:text-slate-900"
+                  className="flex items-center justify-between text-xs font-semibold text-[#0f766e] pt-3 border-t border-[#ebf1ee] hover:text-[#0d2621]"
                 >
                   <span>
                     {bus.role === 'owner' ? 'Open workspace' : 'Open current-month sheets'}

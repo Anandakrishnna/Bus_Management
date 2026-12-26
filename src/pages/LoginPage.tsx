@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Bus as BusIcon, MailCheck } from 'lucide-react'
+import { MailCheck } from 'lucide-react'
+import { BrandMark } from '../components/BrandLogo'
 import { useAuth } from '../contexts/AuthContext'
 import { isSupabaseConfigured } from '../lib/supabase'
 
@@ -102,40 +103,38 @@ export function LoginPage() {
   return (
     <div className="min-h-screen paper-stage flex flex-col justify-center px-4 py-12">
       <div className="relative z-10 mx-auto w-full max-w-md">
-        <div className="flex items-center justify-between border-b border-[#c9c7b9] pb-4 mb-6">
+        <div className="flex items-center justify-between border-b border-[#e2e9e6] pb-4 mb-6">
           <div className="flex items-center gap-3">
-            <span className="h-10 w-10 bg-[#252923] text-[#eee9df] flex items-center justify-center">
-              <BusIcon className="h-5 w-5" />
-            </span>
+            <BrandMark variant="dark" className="h-10 w-10 shrink-0" />
             <div>
-              <h1 className="font-editorial text-2xl leading-none tracking-[0.2em] uppercase text-[#252923]">
+              <h1 className="text-xl font-bold leading-none tracking-tight text-[#0d2621]">
                 BusBase
               </h1>
-              <p className="mt-1 flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-[#62655c]">
+              <p className="mt-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#60746d]">
                 <span className="live-dot" aria-hidden="true" />
                 Bus Operations &amp; Accounts
               </p>
             </div>
           </div>
-          <span className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[#70523a]">
-            Edition 01
+          <span className="rounded-full bg-[#ebf1ee] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#0d2621]">
+            Fleet Workspace
           </span>
         </div>
 
-        <div className="bg-[#f7f4ec] border border-[#c9c7b9] p-6 sm:p-7">
-          <p className="eyebrow mb-2">
+        <div className="bg-white border border-[#e2e9e6] rounded-xl shadow-sm p-6 sm:p-7">
+          <p className="eyebrow mb-1.5">
             {mode === 'signin' && 'Account Access'}
             {mode === 'signup' && 'New Registration'}
             {mode === 'verify-otp' && 'Email Confirmation'}
             {mode === 'forgot' && 'Password Recovery'}
           </p>
-          <h2 className="font-editorial text-2xl text-[#252923] leading-tight mb-1.5">
+          <h2 className="text-xl font-bold text-[#0d2621] leading-tight mb-1.5">
             {mode === 'signin' && 'Sign in to your account'}
             {mode === 'signup' && 'Create an owner or manager account'}
             {mode === 'verify-otp' && 'Verify your email OTP'}
             {mode === 'forgot' && 'Reset your password'}
           </h2>
-          <p className="text-xs text-[#62655c] mb-5">
+          <p className="text-xs text-[#60746d] mb-5">
             {mode === 'signin' && 'Same live ledger across phone and laptop.'}
             {mode === 'signup' && 'Enter your name, email, and password to receive an email OTP.'}
             {mode === 'verify-otp' &&
@@ -250,7 +249,7 @@ export function LoginPage() {
                   value={otpCode}
                   onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
                   placeholder="Enter OTP code"
-                  className="w-full border border-[#9c9e90] bg-[#f7f4ec] px-3 py-2.5 text-center text-lg font-semibold tracking-[0.25em] text-[#252923] tabular-nums placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-[#7f8276] focus:border-[#252923] focus:outline-none"
+                  className="w-full rounded-lg border border-[#cbd6d1] bg-white px-3 py-2.5 text-center text-lg font-semibold tracking-[0.25em] text-[#0d2621] tabular-nums placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-[#8ca099] focus:border-[#0d2621] focus:outline-none"
                 />
               </div>
             )}

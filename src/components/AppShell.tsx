@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate, useParams } from 'react-router
 import {
   BarChart3,
   Bus as BusIcon,
+  CalendarClock,
   ClipboardList,
   Disc,
   FileSpreadsheet,
@@ -11,8 +12,8 @@ import {
   Menu,
   ReceiptIndianRupee,
   Settings,
-  ShieldCheck,
   ShieldAlert,
+  ShieldCheck,
   Wrench,
   X,
 } from 'lucide-react'
@@ -20,6 +21,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
 import { daysBetween, getTodayIST } from '../lib/format'
 import { useRealtimeRefresh } from '../lib/useRealtimeRefresh'
+import { BrandMark } from './BrandLogo'
 
 interface NavItem {
   to: string
@@ -39,6 +41,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const activeBus = buses.find((b) => b.id === busId) ?? null
   const activeRole = getBusRole(busId)
   const hasOwnedBus = buses.some((b) => b.role === 'owner')
+
+  const displayName =
+    (user?.user_metadata?.full_name as string | undefined)?.trim() ||
+    user?.email?.split('@')[0] ||
+    'Operator'
+  const avatarInitial = displayName.charAt(0).toUpperCase() || 'B'
 
   const loadTaxAlert = useCallback(async () => {
     if (!activeBus?.id || activeRole !== 'owner') {
@@ -75,6 +83,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         { to: `/buses/${activeBus.id}/tyres`, label: 'Tyres', icon: Disc, ownerOnly: true },
         { to: `/buses/${activeBus.id}/mechanical`, label: 'Mechanical', icon: Wrench, ownerOnly: true },
         { to: `/buses/${activeBus.id}/reports`, label: 'Reports', icon: FileSpreadsheet, ownerOnly: true },
+        { to: `/buses/${activeBus.id}/break`, label: 'Break', icon: CalendarClock, ownerOnly: true },
         { to: `/buses/${activeBus.id}/settings`, label: 'Bus & Team', icon: Settings, ownerOnly: true },
       ].filter((item) => !item.ownerOnly || activeRole === 'owner')
     : []
@@ -84,27 +93,32 @@ export function AppShell({ children }: { children: ReactNode }) {
     navigate('/login', { replace: true })
   }
 
+  const sidebarNavClass = (isActive: boolean) =>
+    `flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${
+      isActive
+        ? 'bg-[#1b463c] text-[#f5cb57] shadow-[inset_3px_0_0_#dfb032]'
+        : 'text-[#a8beb8] hover:bg-white/5 hover:text-white'
+    }`
+
   return (
-    <div className="min-h-screen bg-[#eee9df] text-[#252923] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#f4f7f6] text-[#0d2621] flex flex-col">
       {/* Desktop Left Sidebar (>=1024px) */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-[#c9c7b9] bg-[#eee9df]">
-        <div className="px-4 py-4 flex items-center justify-between border-b border-[#c9c7b9]">
-          <Link to="/" className="flex items-center gap-2.5 text-[#252923]">
-            <span className="h-8 w-8 bg-[#252923] text-[#eee9df] flex items-center justify-center shrink-0">
-              <BusIcon className="h-4 w-4" />
-            </span>
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-[#0d2621] text-white border-r border-[#183a32] z-30">
+        <div className="px-4 py-4 flex items-center justify-between border-b border-white/10">
+          <Link to="/" className="flex items-center gap-2.5 text-white">
+            <BrandMark variant="gold" className="h-9 w-9 shrink-0" />
             <span className="flex flex-col">
-              <span className="font-editorial text-lg leading-none tracking-[0.18em] uppercase text-[#252923]">
+              <span className="text-base font-bold leading-none tracking-tight text-white">
                 BusBase
               </span>
-              <span className="mt-1 flex items-center gap-1.5 text-[8px] font-semibold uppercase tracking-[0.16em] text-[#62655c]">
+              <span className="mt-1 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-[#90aba4]">
                 <span className="live-dot" aria-hidden="true" />
-                Bus Ledger
+                Fleet Operations
               </span>
             </span>
           </Link>
           {activeRole && (
-            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] px-2 py-0.5 border border-[#c9c7b9] bg-[#e1e2d5] text-[#252923]">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.08em] px-2 py-0.5 rounded-full border border-[#2d5a4e] bg-[#163830] text-[#f3ca5a]">
               {activeRole}
             </span>
           )}
@@ -112,8 +126,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {/* Bus Switcher */}
         {buses.length > 0 && (
-          <div className="p-3 border-b border-slate-200">
-            <label htmlFor="desktop-bus-select" className="block text-[11px] font-medium uppercase tracking-wider text-slate-500 mb-1.5">
+          <div className="p-3.5 border-b border-white/10">
+            <label
+              htmlFor="desktop-bus-select"
+              className="block text-[10px] font-semibold uppercase tracking-[0.1em] text-[#88a49c] mb-1.5"
+            >
               Active Bus
             </label>
             <select
@@ -130,7 +147,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   nextBus?.role === 'owner' ? `/buses/${nextId}` : `/buses/${nextId}/sheets`
                 )
               }}
-              className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none"
+              className="w-full rounded-lg border border-[#264e44] bg-[#15352d] px-2.5 py-2 text-xs font-medium text-white focus:border-[#dfb032] focus:outline-none cursor-pointer"
             >
               <option value="">All Buses ({buses.length})</option>
               {buses.map((b) => (
@@ -143,32 +160,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
 
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) =>
-              `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                isActive
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-              }`
-            }
-          >
+          <NavLink to="/" end className={({ isActive }) => sidebarNavClass(isActive)}>
             <BusIcon className="h-4 w-4 shrink-0" />
             <span>My Buses</span>
           </NavLink>
 
           {hasOwnedBus && !activeBus && (
-            <NavLink
-              to="/reports"
-              className={({ isActive }) =>
-                `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-                }`
-              }
-            >
+            <NavLink to="/reports" className={({ isActive }) => sidebarNavClass(isActive)}>
               <FileSpreadsheet className="h-4 w-4 shrink-0" />
               <span>All Bus Reports</span>
             </NavLink>
@@ -182,13 +180,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={item.to}
                 to={item.to}
                 end={item.to === `/buses/${activeBus?.id}`}
-                className={({ isActive }) =>
-                  `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-                  }`
-                }
+                className={({ isActive }) => sidebarNavClass(isActive)}
               >
                 {({ isActive }) => (
                   <>
@@ -199,8 +191,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                         data-testid="tax-due-dot"
                         aria-hidden="true"
                         title={`${taxDueCount} tax quarter due or overdue`}
-                        className={`ml-auto h-2 w-2 shrink-0 ${
-                          isActive ? 'bg-[#d8c4b1]' : 'bg-[#9a4d32]'
+                        className={`ml-auto h-2 w-2 rounded-full shrink-0 ${
+                          isActive ? 'bg-[#f5cb57]' : 'bg-[#ea580c]'
                         }`}
                       />
                     )}
@@ -211,17 +203,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
 
           {isAdmin && (
-            <div className="pt-3 mt-3 border-t border-slate-200">
-              <NavLink
-                to="/admin"
-                className={({ isActive }) =>
-                  `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-                  }`
-                }
-              >
+            <div className="pt-3 mt-3 border-t border-white/10">
+              <NavLink to="/admin" className={({ isActive }) => sidebarNavClass(isActive)}>
                 <BarChart3 className="h-4 w-4 shrink-0" />
                 <span>Admin Analytics</span>
               </NavLink>
@@ -229,29 +212,61 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         </nav>
 
-        <div className="p-3 border-t border-slate-200 space-y-2">
-          <div className="px-2">
-            <p className="text-xs font-medium text-slate-900 truncate">{user?.email}</p>
-            <p className="text-[11px] text-slate-500">Signed in</p>
+        <div className="p-3 border-t border-white/10 space-y-2">
+          <div className="px-2 flex items-center gap-2.5">
+            <span className="h-8 w-8 rounded-full bg-[#dfb032] text-[#0d2621] text-xs font-bold flex items-center justify-center shrink-0">
+              {avatarInitial}
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-white truncate">{displayName}</p>
+              <p className="text-[11px] text-[#88a49c] truncate">{user?.email}</p>
+            </div>
           </div>
           <button
             type="button"
             onClick={handleSignOut}
-            className="w-full flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
+            className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#b8ccc6] hover:bg-white/5 hover:text-white transition-colors cursor-pointer"
           >
-            <LogOut className="h-4 w-4" />
+            <LogOut className="h-3.5 w-3.5" />
             <span>Sign out</span>
           </button>
         </div>
       </aside>
 
-      {/* Mobile Header (<1024px) */}
-      <header className="lg:hidden sticky top-0 z-30 h-14 bg-[#eee9df] border-b border-[#c9c7b9] px-4 flex items-center justify-between">
-        <Link to="/" className="flex items-center gap-2.5 text-[#252923]">
-          <span className="h-7 w-7 bg-[#252923] text-[#eee9df] flex items-center justify-center">
-            <BusIcon className="h-4 w-4" />
+      {/* Desktop Top Utility Bar */}
+      <header className="hidden lg:flex lg:pl-64 sticky top-0 z-20 h-14 bg-white/95 backdrop-blur border-b border-[#e2e9e6] items-center justify-between px-6">
+        <div className="flex items-center gap-2.5 text-xs text-[#60746d]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ebf1ee] px-2.5 py-1 font-medium text-[#0d2621]">
+            <span className="live-dot" aria-hidden="true" />
+            <span>{activeBus ? activeBus.registration_number : 'Fleet Overview'}</span>
           </span>
-          <span className="font-editorial text-lg tracking-[0.12em] uppercase truncate max-w-[200px]">
+          {activeBus?.route && (
+            <span className="text-xs text-[#60746d] truncate max-w-md">{activeBus.route}</span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3">
+          {activeRole && (
+            <span className="rounded-full bg-[#fef9e7] border border-[#f5da88] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[#9f6d0d]">
+              {activeRole}
+            </span>
+          )}
+          <div className="flex items-center gap-2 pl-2 border-l border-[#e2e9e6]">
+            <span className="h-7 w-7 rounded-full bg-[#0d2621] text-[#dfb032] text-xs font-bold flex items-center justify-center">
+              {avatarInitial}
+            </span>
+            <span className="text-xs font-medium text-[#0d2621] max-w-[160px] truncate">
+              {displayName}
+            </span>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Header (<1024px) */}
+      <header className="lg:hidden sticky top-0 z-30 h-14 bg-white border-b border-[#e2e9e6] px-4 flex items-center justify-between">
+        <Link to="/" className="flex items-center gap-2.5 text-[#0d2621]">
+          <BrandMark variant="dark" className="h-8 w-8 shrink-0" />
+          <span className="text-base font-bold tracking-tight truncate max-w-[200px]">
             {activeBus ? activeBus.registration_number : 'BusBase'}
           </span>
         </Link>
@@ -259,13 +274,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
           aria-label="Toggle navigation menu"
-          className="relative p-2 rounded-md text-slate-700 hover:bg-slate-100"
+          className="relative p-2 rounded-lg text-[#29423a] hover:bg-[#ebf1ee]"
         >
           {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           {taxDueCount > 0 && !mobileMenuOpen && (
             <span
               aria-hidden="true"
-              className="absolute top-1.5 right-1.5 h-2 w-2 bg-[#9a4d32]"
+              className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#dc2626]"
             />
           )}
         </button>
@@ -273,18 +288,24 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden fixed inset-0 z-40 bg-slate-900/40" onClick={() => setMobileMenuOpen(false)}>
+        <div
+          className="lg:hidden fixed inset-0 z-40 bg-[#0d2621]/50 backdrop-blur-[1px]"
+          onClick={() => setMobileMenuOpen(false)}
+        >
           <div
-            className="w-72 max-w-[85vw] h-full bg-white border-r border-slate-200 p-4 flex flex-col justify-between"
+            className="w-72 max-w-[85vw] h-full bg-[#0d2621] text-white border-r border-[#183a32] p-4 flex flex-col justify-between"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="space-y-2">
-              <div className="pb-3 border-b border-slate-200 flex items-center justify-between">
-                <span className="font-semibold text-slate-900">Navigation</span>
+              <div className="pb-3 border-b border-white/10 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <BrandMark variant="gold" className="h-7 w-7" />
+                  <span className="font-semibold text-white">Navigation</span>
+                </div>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="p-1 text-slate-500 hover:text-slate-900"
+                  className="p-1 text-[#a8beb8] hover:text-white"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -293,7 +314,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 to="/"
                 end
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                className={({ isActive }) => sidebarNavClass(isActive)}
               >
                 <BusIcon className="h-4 w-4" />
                 <span>My Buses</span>
@@ -302,7 +323,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <NavLink
                   to="/reports"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                  className={({ isActive }) => sidebarNavClass(isActive)}
                 >
                   <FileSpreadsheet className="h-4 w-4" />
                   <span>All Bus Reports</span>
@@ -316,7 +337,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     key={item.to}
                     to={item.to}
                     onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                    className={({ isActive }) => sidebarNavClass(isActive)}
                   >
                     <Icon className="h-4 w-4" />
                     <span>{item.label}</span>
@@ -324,7 +345,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <span
                         aria-hidden="true"
                         title={`${taxDueCount} tax quarter due or overdue`}
-                        className="ml-auto h-2 w-2 shrink-0 bg-[#9a4d32]"
+                        className="ml-auto h-2 w-2 rounded-full shrink-0 bg-[#dfb032]"
                       />
                     )}
                   </NavLink>
@@ -334,7 +355,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <NavLink
                   to="/admin"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                  className={({ isActive }) => sidebarNavClass(isActive)}
                 >
                   <ShieldAlert className="h-4 w-4" />
                   <span>Admin Analytics</span>
@@ -342,12 +363,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               )}
             </div>
 
-            <div className="pt-3 border-t border-slate-200 space-y-2">
-              <p className="px-2 text-xs text-slate-500 truncate">{user?.email}</p>
+            <div className="pt-3 border-t border-white/10 space-y-2">
+              <p className="px-2 text-xs text-[#90aba4] truncate">{user?.email}</p>
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="w-full flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+                className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#fca5a5] hover:bg-white/5"
               >
                 <LogOut className="h-4 w-4" />
                 <span>Sign out</span>
@@ -358,18 +379,18 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 lg:pl-64 pb-24 lg:pb-8">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-4">{children}</div>
+      <main className="flex-1 lg:pl-64 pb-24 lg:pb-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-6">{children}</div>
       </main>
 
       {/* Mobile Bottom Nav (<1024px) */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-[#eee9df] border-t border-[#c9c7b9] flex items-center justify-around px-2">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-white border-t border-[#e2e9e6] flex items-center justify-around px-2">
         <NavLink
           to="/"
           end
           className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium px-2 py-1 rounded ${
-              isActive ? 'text-slate-900' : 'text-slate-500'
+            `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium px-2 py-1 rounded-lg ${
+              isActive ? 'text-[#0d2621] font-semibold' : 'text-[#60746d]'
             }`
           }
         >
@@ -381,8 +402,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             to={`/buses/${activeBus.id}`}
             end
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium px-2 py-1 rounded ${
-                isActive ? 'text-slate-900' : 'text-slate-500'
+              `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium px-2 py-1 rounded-lg ${
+                isActive ? 'text-[#0d2621] font-semibold' : 'text-[#60746d]'
               }`
             }
           >
@@ -394,8 +415,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <NavLink
             to={`/buses/${activeBus.id}/sheets`}
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium px-2 py-1 rounded ${
-                isActive ? 'text-slate-900' : 'text-slate-500'
+              `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium px-2 py-1 rounded-lg ${
+                isActive ? 'text-[#0d2621] font-semibold' : 'text-[#60746d]'
               }`
             }
           >
@@ -407,8 +428,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <NavLink
             to={`/buses/${activeBus.id}/reports`}
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium px-2 py-1 rounded ${
-                isActive ? 'text-slate-900' : 'text-slate-500'
+              `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium px-2 py-1 rounded-lg ${
+                isActive ? 'text-[#0d2621] font-semibold' : 'text-[#60746d]'
               }`
             }
           >

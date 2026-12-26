@@ -38,10 +38,10 @@ export function ResetPasswordPage() {
 
   return (
     <div className="min-h-screen paper-stage flex items-center justify-center px-4">
-      <div className="relative z-10 w-full max-w-sm bg-[#f7f4ec] border border-[#c9c7b9] p-6 sm:p-7">
-        <p className="eyebrow mb-2">Security Update</p>
-        <h1 className="font-editorial text-2xl text-[#252923] mb-1">Set a new password</h1>
-        <p className="text-xs text-[#62655c] mb-5">Choose a strong password for your account.</p>
+      <div className="relative z-10 w-full max-w-sm bg-white border border-[#e2e9e6] rounded-xl shadow-sm p-6 sm:p-7">
+        <p className="eyebrow mb-1.5">Security Update</p>
+        <h1 className="text-xl font-bold text-[#0d2621] mb-1">Set a new password</h1>
+        <p className="text-xs text-[#60746d] mb-5">Choose a strong password for your account.</p>
 
         {errorMsg && (
           <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">

@@ -1,6 +1,7 @@
 import { computeMechanicalTotal } from './businessModules'
 import { isResoleCase } from './tyreLifecycle'
 import type {
+  BusBreakExpense,
   BusInsurance,
   BusTaxRecord,
   BusTyre,
@@ -21,6 +22,7 @@ export interface ReportDataBundle {
   insurancePolicies: BusInsurance[]
   tyreResoles?: BusTyreCase[]
   tyrePurchases?: BusTyre[]
+  breakExpenses?: BusBreakExpense[]
 }
 
 export interface BusProfitabilityRow {
@@ -37,6 +39,7 @@ export interface BusProfitabilityRow {
   nonMechanicalCost: number
   taxPaidCost: number
   insurancePremiumCost: number
+  breakExpenseCost?: number
   overheadsTotal: number
   netProfit: number
 }
@@ -76,6 +79,7 @@ export function buildBusProfitabilityRows(bundle: ReportDataBundle): BusProfitab
       nonMechanicalCost: 0,
       taxPaidCost: 0,
       insurancePremiumCost: 0,
+      breakExpenseCost: 0,
       overheadsTotal: 0,
       netProfit: 0,
     })
@@ -131,13 +135,20 @@ export function buildBusProfitabilityRows(bundle: ReportDataBundle): BusProfitab
     row.tyreModuleCost = round2(row.tyreModuleCost + (Number(c.amount) || 0))
   }
 
+  for (const b of bundle.breakExpenses ?? []) {
+    const row = map.get(b.bus_id)
+    if (!row) continue
+    row.breakExpenseCost = round2((row.breakExpenseCost ?? 0) + (Number(b.amount) || 0))
+  }
+
   for (const row of map.values()) {
     row.overheadsTotal = round2(
       row.mechanicalCost +
         row.tyreModuleCost +
         row.nonMechanicalCost +
         row.taxPaidCost +
-        row.insurancePremiumCost
+        row.insurancePremiumCost +
+        (row.breakExpenseCost ?? 0)
     )
     row.netProfit = round2(row.sheetBalance - row.overheadsTotal)
   }
@@ -174,7 +185,8 @@ export function buildExpenseBreakdown(
   nonMechanicalCost: number,
   taxPaidCost: number,
   insurancePremiumCost: number,
-  tyreModuleCost = 0
+  tyreModuleCost = 0,
+  breakExpenseCost = 0
 ): ExpenseCategoryPoint[] {
   const sums = {
     Batha: 0,
@@ -184,6 +196,7 @@ export function buildExpenseBreakdown(
     'Stand / Washing / Others': 0,
     'Custom Items': 0,
     'Mechanical & Labor': round2(mechanicalCost + nonMechanicalCost),
+    'Break Work & Shop': round2(breakExpenseCost),
     'Tax & Insurance': round2(taxPaidCost + insurancePremiumCost),
   }
 
@@ -233,6 +246,7 @@ export function generateProfitabilityCsv(rows: BusProfitabilityRow[]): string {
     'Non-Mechanical Labor',
     'Tax Paid',
     'Insurance Premium',
+    'Break Expenses',
     'Total Overheads',
     'Net Business P&L',
   ]
@@ -253,6 +267,7 @@ export function generateProfitabilityCsv(rows: BusProfitabilityRow[]): string {
         r.nonMechanicalCost,
         r.taxPaidCost,
         r.insurancePremiumCost,
+        r.breakExpenseCost ?? 0,
         r.overheadsTotal,
         r.netProfit,
       ]

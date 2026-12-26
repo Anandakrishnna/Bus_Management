@@ -79,6 +79,7 @@ interface MockDb {
   }>
   mechanical_works: Array<Record<string, unknown>>
   non_mechanical_labor: Array<Record<string, unknown>>
+  bus_break_expenses: Array<Record<string, unknown>>
   app_admins: Array<{ user_id: string; created_at: string }>
 }
 
@@ -263,6 +264,7 @@ function createInitialDb(): MockDb {
     ],
     mechanical_works: [],
     non_mechanical_labor: [],
+    bus_break_expenses: [],
     app_admins: [{ user_id: 'admin-1', created_at: '2026-01-01T00:00:00Z' }],
   }
   void today
@@ -610,6 +612,8 @@ async function attachMockSupabase(page: Page, db: MockDb, activeUserId: string) 
         source = db.mechanical_works.filter((r) => ownedIds.has(String(r.bus_id)))
       } else if (table === 'non_mechanical_labor') {
         source = db.non_mechanical_labor.filter((r) => ownedIds.has(String(r.bus_id)))
+      } else if (table === 'bus_break_expenses') {
+        source = db.bus_break_expenses.filter((r) => ownedIds.has(String(r.bus_id)))
       }
 
       const filtered = applyPostgrestFilters(source, url.searchParams)
@@ -792,6 +796,24 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
     ])
     expect(download.suggestedFilename()).toMatch(/^Bus_KL07AB1234_\d{4}-\d{2}\.xlsx$/)
     await expect(page.getByText(/Downloaded Excel for/i)).toBeVisible()
+
+    // Break options & expense entry (positioned right above Bus & Team in sidebar)
+    const navTexts = await page.getByRole('navigation').locator('a').allInnerTexts()
+    const breakIdx = navTexts.findIndex((t) => t.trim() === 'Break')
+    const settingsIdx = navTexts.findIndex((t) => t.trim() === 'Bus & Team')
+    expect(breakIdx).toBeGreaterThan(-1)
+    expect(settingsIdx).toBe(breakIdx + 1)
+
+    await page.getByRole('link', { name: 'Break', exact: true }).click()
+    await expect(page.getByText(/Break Options & Expense Entry/i)).toBeVisible()
+    await page.getByRole('button', { name: /add break expense/i }).first().click()
+    await page.getByLabel(/type of work done/i).fill('Brake Lining & Drum')
+    await page.getByLabel(/expense \(₹\)/i).fill('3500')
+    await page.getByLabel(/shop \/ workshop/i).fill('Kochi Brake House')
+    await page.getByRole('button', { name: /save break expense/i }).click()
+    await expect(page.getByText('Brake Lining & Drum')).toBeVisible()
+    await expect(page.getByText('Kochi Brake House').first()).toBeVisible()
+    await expect(page.getByText('₹3,500').first()).toBeVisible()
 
     // AT-5: Newly created bus saves reg year, brake date, initial insurance, and quarterly tax status
     const yr = getTodayIST().slice(0, 4)

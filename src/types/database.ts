@@ -152,6 +152,18 @@ export interface NonMechanicalLabor {
   created_at: string
 }
 
+export interface BusBreakExpense {
+  id: string
+  bus_id: string
+  expense_date: string
+  work_type: string
+  shop_name: string
+  amount: number
+  notes: string | null
+  created_at: string
+  updated_at: string
+}
+
 export interface AppUsageStats {
   total_users: number
   total_owners: number
