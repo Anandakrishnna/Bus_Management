@@ -19,7 +19,7 @@ import type {
   NonMechanicalLabor,
   Profile,
 } from '../types/database'
-import { ConfirmModal, WarningBanner } from '../components/ui'
+import { ConfirmModal, MonthYearSelect, WarningBanner } from '../components/ui'
 
 export function BusSettingsPage() {
   const { busId } = useParams<{ busId: string }>()
@@ -559,14 +559,13 @@ export function BusSettingsPage() {
         <div className="flex flex-col sm:flex-row sm:items-end gap-3">
           <div>
             <label htmlFor="export-month" className="block text-xs font-medium text-slate-700 mb-1">
-              Select Month
+              Select Month &amp; Year
             </label>
-            <input
+            <MonthYearSelect
               id="export-month"
-              type="month"
               value={exportMonth}
-              onChange={(e) => setExportMonth(e.target.value || currentMonthIST)}
-              className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+              onChange={(next) => setExportMonth(next || currentMonthIST)}
+              ariaLabel="Export"
             />
           </div>
           <button

@@ -13,7 +13,7 @@ import {
   getTodayIST,
 } from '../lib/format'
 import { computeMechanicalTotal } from '../lib/businessModules'
-import { ConfirmModal, EmptyState, StatCard, WarningBanner } from '../components/ui'
+import { ConfirmModal, EmptyState, MonthYearSelect, StatCard, WarningBanner } from '../components/ui'
 
 type ActiveTab = 'mechanical' | 'labor'
 
@@ -305,12 +305,10 @@ export function MechanicalPage() {
             <span>All months</span>
           </label>
           {!showAllMonths && (
-            <input
-              type="month"
+            <MonthYearSelect
               value={monthFilter}
-              onChange={(e) => setMonthFilter(e.target.value || currentMonthIST)}
-              aria-label="Filter logs by month"
-              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-slate-900 focus:outline-none"
+              onChange={(next) => setMonthFilter(next || currentMonthIST)}
+              ariaLabel="Filter logs"
             />
           )}
           <button

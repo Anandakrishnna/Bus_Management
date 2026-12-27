@@ -14,7 +14,7 @@ import {
   getMonthDateBounds,
   getTodayIST,
 } from '../lib/format'
-import { ConfirmModal, EmptyState, StatCard, WarningBanner } from '../components/ui'
+import { ConfirmModal, EmptyState, MonthYearSelect, StatCard, WarningBanner } from '../components/ui'
 
 const WORK_TYPE_PRESETS = [
   'Brake Lining & Drum',
@@ -565,12 +565,10 @@ export function BreakPage() {
             <span>All months</span>
           </label>
           {!showAllMonths && (
-            <input
-              type="month"
+            <MonthYearSelect
               value={monthFilter}
-              aria-label="Filter break expenses by month"
-              onChange={(e) => setMonthFilter(e.target.value)}
-              className="rounded-lg border border-[#cbd6d1] bg-[#f4f7f6] px-2.5 py-1 text-xs font-medium text-[#0d2621] focus:outline-none"
+              ariaLabel="Filter break expenses"
+              onChange={setMonthFilter}
             />
           )}
         </div>

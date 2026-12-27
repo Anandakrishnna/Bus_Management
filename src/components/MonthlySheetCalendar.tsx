@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import type { DailySheetComputed } from '../types/database'
+import { MonthYearSelect } from './ui'
 import { formatINR, getTodayIST } from '../lib/format'
 import {
   buildMonthCalendar,
@@ -163,15 +164,12 @@ export function MonthlySheetCalendar({
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <input
-                type="month"
+              <MonthYearSelect
+                compact
                 value={yearMonth}
                 max={currentMonthIso}
-                aria-label="Calendar month"
-                onChange={(e) => {
-                  if (e.target.value) onChangeMonth(e.target.value)
-                }}
-                className="bg-transparent px-2 py-1 text-xs font-medium text-[#0d2621] focus:outline-none"
+                ariaLabel="Calendar"
+                onChange={onChangeMonth}
               />
               <button
                 type="button"

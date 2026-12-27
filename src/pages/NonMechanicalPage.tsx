@@ -13,7 +13,7 @@ import {
   getMonthDateBounds,
   getTodayIST,
 } from '../lib/format'
-import { ConfirmModal, EmptyState, StatCard, WarningBanner } from '../components/ui'
+import { ConfirmModal, EmptyState, MonthYearSelect, StatCard, WarningBanner } from '../components/ui'
 
 const NON_MECH_PRESETS = [
   'Music Set & Speakers',
@@ -401,12 +401,10 @@ export function NonMechanicalPage() {
             <span>All months</span>
           </label>
           {!showAllMonths && (
-            <input
-              type="month"
+            <MonthYearSelect
               value={monthFilter}
-              aria-label="Filter non-mechanical expenses by month"
-              onChange={(e) => setMonthFilter(e.target.value || currentMonthIST)}
-              className="rounded-lg border border-[#cbd6d1] bg-[#f4f7f6] px-2.5 py-1 text-xs font-medium text-[#0d2621] focus:outline-none"
+              ariaLabel="Filter non-mechanical expenses"
+              onChange={(next) => setMonthFilter(next || currentMonthIST)}
             />
           )}
         </div>

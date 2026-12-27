@@ -163,3 +163,118 @@ export function ConfirmModal({
     </div>
   )
 }
+
+const MONTH_NAMES_FULL = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+]
+
+const MONTH_NAMES_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+]
+
+export function MonthYearSelect({
+  value,
+  onChange,
+  max,
+  minYear = 2018,
+  compact = false,
+  id,
+  ariaLabel = 'Month and year',
+}: {
+  value: string
+  onChange: (nextYearMonth: string) => void
+  max?: string
+  minYear?: number
+  compact?: boolean
+  id?: string
+  ariaLabel?: string
+}) {
+  const fallbackYear = new Date().getFullYear()
+  const [rawYear, rawMonth] = (value || `${fallbackYear}-01`).split('-')
+  const selectedYear = Number.parseInt(rawYear, 10) || fallbackYear
+  const selectedMonth = Number.parseInt(rawMonth, 10) || 1
+
+  const maxParts = max ? max.split('-').map((n) => Number.parseInt(n, 10)) : null
+  const maxYear = maxParts && Number.isFinite(maxParts[0]) ? maxParts[0] : fallbackYear + 1
+  const maxMonth = maxParts && Number.isFinite(maxParts[1]) ? maxParts[1] : 12
+
+  const startYear = Math.min(minYear, selectedYear)
+  const endYear = Math.max(maxYear, selectedYear)
+  const years: number[] = []
+  for (let y = endYear; y >= startYear; y -= 1) {
+    years.push(y)
+  }
+
+  const monthLabels = compact ? MONTH_NAMES_SHORT : MONTH_NAMES_FULL
+  const selectClass = compact
+    ? 'bg-transparent px-1.5 py-1 text-xs font-semibold text-[#0d2621] focus:outline-none cursor-pointer'
+    : 'rounded-lg border border-[#cbd6d1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0d2621] focus:border-[#0d2621] focus:outline-none cursor-pointer'
+
+  const handleMonthChange = (nextMonth: number) => {
+    const clampedMonth =
+      max && selectedYear === maxYear ? Math.min(nextMonth, maxMonth) : nextMonth
+    onChange(`${selectedYear}-${String(clampedMonth).padStart(2, '0')}`)
+  }
+
+  const handleYearChange = (nextYear: number) => {
+    const clampedMonth =
+      max && nextYear === maxYear ? Math.min(selectedMonth, maxMonth) : selectedMonth
+    onChange(`${nextYear}-${String(clampedMonth).padStart(2, '0')}`)
+  }
+
+  return (
+    <div className="inline-flex items-center gap-1.5">
+      <select
+        id={id}
+        aria-label={`${ariaLabel} month`}
+        value={selectedMonth}
+        onChange={(e) => handleMonthChange(Number.parseInt(e.target.value, 10))}
+        className={selectClass}
+      >
+        {monthLabels.map((label, idx) => {
+          const m = idx + 1
+          const disabled = Boolean(max && selectedYear === maxYear && m > maxMonth)
+          return (
+            <option key={m} value={m} disabled={disabled}>
+              {label}
+            </option>
+          )
+        })}
+      </select>
+      <select
+        aria-label={`${ariaLabel} year`}
+        value={selectedYear}
+        onChange={(e) => handleYearChange(Number.parseInt(e.target.value, 10))}
+        className={selectClass}
+      >
+        {years.map((y) => (
+          <option key={y} value={y}>
+            {y}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}

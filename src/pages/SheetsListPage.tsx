@@ -12,7 +12,7 @@ import {
   getMonthDateBounds,
 } from '../lib/format'
 import { findMonthlyPeakSheets, getSheetAllExpenseDetails } from '../lib/sheetHighlights'
-import { ConfirmModal, EmptyState, WarningBanner } from '../components/ui'
+import { ConfirmModal, EmptyState, MonthYearSelect, WarningBanner } from '../components/ui'
 
 interface PeakSheetCardProps {
   busId?: string
@@ -247,12 +247,10 @@ export function SheetsListPage() {
 
         <div className="flex items-center gap-2.5">
           {isOwner ? (
-            <input
-              type="month"
+            <MonthYearSelect
               value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value || currentMonthIST)}
-              aria-label="Filter by month"
-              className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+              onChange={(next) => setSelectedMonth(next || currentMonthIST)}
+              ariaLabel="Filter sheets"
             />
           ) : (
             <span className="text-xs font-medium px-2.5 py-2 rounded-md border border-slate-200 bg-white text-slate-700">
