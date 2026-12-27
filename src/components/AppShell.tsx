@@ -231,17 +231,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Mobile Header (<1024px) */}
       <header className="lg:hidden sticky top-0 z-30 h-14 bg-white border-b border-[#e2e9e6] px-4 flex items-center justify-between">
-        <Link to="/" className="flex items-center gap-2.5 text-[#0d2621]">
-          <BrandMark variant="dark" className="h-8 w-8 shrink-0" />
-          <span className="text-base font-bold tracking-tight truncate max-w-[200px]">
-            {activeBus ? activeBus.registration_number : 'BusBase'}
-          </span>
-        </Link>
         <button
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
           aria-label="Toggle navigation menu"
-          className="relative p-2 rounded-lg text-[#29423a] hover:bg-[#ebf1ee]"
+          className="relative -ml-1.5 p-2 rounded-lg text-[#29423a] hover:bg-[#ebf1ee]"
         >
           {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           {taxDueCount > 0 && !mobileMenuOpen && (
@@ -251,6 +245,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             />
           )}
         </button>
+        <Link to="/" className="flex items-center gap-2.5 text-[#0d2621]">
+          <span className="text-base font-bold tracking-tight truncate max-w-[200px]">
+            {activeBus ? activeBus.registration_number : 'BusBase'}
+          </span>
+          <BrandMark variant="dark" className="h-8 w-8 shrink-0" />
+        </Link>
       </header>
 
       {/* Mobile Drawer */}
