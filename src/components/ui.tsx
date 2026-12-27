@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronDown, Info, XCircle } from 'lucide-react'
 
 export function StatCard({
   label,
@@ -228,9 +228,6 @@ export function MonthYearSelect({
   }
 
   const monthLabels = compact ? MONTH_NAMES_SHORT : MONTH_NAMES_FULL
-  const selectClass = compact
-    ? 'bg-transparent px-1.5 py-1 text-xs font-semibold text-[#0d2621] focus:outline-none cursor-pointer'
-    : 'rounded-lg border border-[#cbd6d1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0d2621] focus:border-[#0d2621] focus:outline-none cursor-pointer'
 
   const handleMonthChange = (nextMonth: number) => {
     const clampedMonth =
@@ -244,37 +241,62 @@ export function MonthYearSelect({
     onChange(`${nextYear}-${String(clampedMonth).padStart(2, '0')}`)
   }
 
+  const wrapperClass = compact
+    ? 'inline-flex items-center divide-x divide-[#cbd6d1]'
+    : 'inline-flex items-center rounded-xl border border-[#cbd6d1] bg-white shadow-[0_1px_2px_rgba(13,38,33,0.04)] divide-x divide-[#e2e9e6] overflow-hidden'
+
+  const yearSelectClass = compact
+    ? 'appearance-none bg-transparent py-1 pl-2 pr-5 text-xs font-bold tabular-nums text-[#0d2621] hover:bg-[#e2e9e6]/60 focus:outline-none cursor-pointer'
+    : 'appearance-none bg-[#f4f7f6]/70 py-2 pl-3 pr-7 text-xs sm:text-[13px] font-bold tabular-nums text-[#0d2621] hover:bg-[#ebf1ee] focus:bg-[#ebf1ee] focus:outline-none cursor-pointer'
+
+  const monthSelectClass = compact
+    ? 'appearance-none bg-transparent py-1 pl-2 pr-6 text-xs font-semibold text-[#0d2621] hover:bg-[#e2e9e6]/60 focus:outline-none cursor-pointer'
+    : 'appearance-none bg-white py-2 pl-3 pr-8 text-xs sm:text-[13px] font-semibold text-[#0d2621] hover:bg-[#f4f7f6] focus:bg-[#f4f7f6] focus:outline-none cursor-pointer'
+
+  const chevronClass = compact
+    ? 'pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 h-3 w-3 text-[#60746d]'
+    : 'pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#60746d]'
+
   return (
-    <div className="inline-flex items-center gap-1.5">
-      <select
-        id={id}
-        aria-label={`${ariaLabel} month`}
-        value={selectedMonth}
-        onChange={(e) => handleMonthChange(Number.parseInt(e.target.value, 10))}
-        className={selectClass}
-      >
-        {monthLabels.map((label, idx) => {
-          const m = idx + 1
-          const disabled = Boolean(max && selectedYear === maxYear && m > maxMonth)
-          return (
-            <option key={m} value={m} disabled={disabled}>
-              {label}
+    <div className={wrapperClass}>
+      {/* Year first on the left */}
+      <div className="relative flex items-center">
+        <select
+          id={id}
+          aria-label={`${ariaLabel} year`}
+          value={selectedYear}
+          onChange={(e) => handleYearChange(Number.parseInt(e.target.value, 10))}
+          className={yearSelectClass}
+        >
+          {years.map((y) => (
+            <option key={y} value={y}>
+              {y}
             </option>
-          )
-        })}
-      </select>
-      <select
-        aria-label={`${ariaLabel} year`}
-        value={selectedYear}
-        onChange={(e) => handleYearChange(Number.parseInt(e.target.value, 10))}
-        className={selectClass}
-      >
-        {years.map((y) => (
-          <option key={y} value={y}>
-            {y}
-          </option>
-        ))}
-      </select>
+          ))}
+        </select>
+        <ChevronDown className={chevronClass} aria-hidden="true" />
+      </div>
+
+      {/* Month next to it on the right */}
+      <div className="relative flex items-center">
+        <select
+          aria-label={`${ariaLabel} month`}
+          value={selectedMonth}
+          onChange={(e) => handleMonthChange(Number.parseInt(e.target.value, 10))}
+          className={monthSelectClass}
+        >
+          {monthLabels.map((label, idx) => {
+            const m = idx + 1
+            const disabled = Boolean(max && selectedYear === maxYear && m > maxMonth)
+            return (
+              <option key={m} value={m} disabled={disabled}>
+                {label}
+              </option>
+            )
+          })}
+        </select>
+        <ChevronDown className={chevronClass} aria-hidden="true" />
+      </div>
     </div>
   )
 }
