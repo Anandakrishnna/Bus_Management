@@ -230,10 +230,14 @@ export function SheetFormPage() {
     [parsedAmounts, parsedCustomFields]
   )
 
-  const warnings = useMemo(
-    () => getSheetWarnings(parsedAmounts.stand_fee, totals.balance),
-    [parsedAmounts.stand_fee, totals.balance]
-  )
+  const hasEnteredCollection = amounts.collection.trim() !== '' || isEdit
+
+  const warnings = useMemo(() => {
+    const all = getSheetWarnings(parsedAmounts.stand_fee, totals.balance)
+    return hasEnteredCollection
+      ? all
+      : all.filter((w) => w.code !== 'negative_balance')
+  }, [hasEnteredCollection, parsedAmounts.stand_fee, totals.balance])
 
   const updateAmount = (key: NumericFieldKey, val: string) => {
     setAmounts((prev) => ({ ...prev, [key]: val }))

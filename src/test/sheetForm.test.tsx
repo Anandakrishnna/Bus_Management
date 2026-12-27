@@ -77,6 +77,7 @@ describe('SheetFormPage', () => {
     })
     expect(screen.getByLabelText(/^conductor$/i)).toHaveValue('Manoj')
     expect(screen.getByLabelText(/^cleaner$/i)).toHaveValue('Babu')
+    expect(screen.queryByText(/Negative balance/i)).not.toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText(/driver wage/i), { target: { value: '1000' } })
     fireEvent.change(screen.getByLabelText(/stand fee/i), { target: { value: '70' } })
