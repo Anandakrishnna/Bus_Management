@@ -1,5 +1,5 @@
 {
-  "name": "bus-management",
+  "name": "busbase",
   "compatibility_date": "2026-12-04",
   "workers_dev": true,
   "observability": {

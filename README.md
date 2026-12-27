@@ -2,7 +2,7 @@
 
 A multi-bus operations, daily collection accounting, compliance, maintenance, and profitability SaaS built for bus owners, co-owners, and route managers. Designed for both **desktop (`>=1024px`)** and **mobile (`375px+`)** as an installable Progressive Web App (PWA) with live multi-device sync.
 
-- **Live App:** https://bus-management.anandakrishnact2005.workers.dev
+- **Live App:** https://busbase.anandakrishnact2005.workers.dev
 - **Product Spec:** [`prd.md`](./prd.md)
 - **Execution Plan:** [`task.md`](./task.md)
 
