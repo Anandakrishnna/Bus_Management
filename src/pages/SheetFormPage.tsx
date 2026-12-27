@@ -7,9 +7,10 @@ import {
   type KeyboardEvent,
 } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Plus, Trash2 } from 'lucide-react'
+import { Download, Plus, Trash2 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
+import { downloadSingleSheetPdf } from '../lib/sheetPdfExport'
 import {
   computeSheetTotals,
   getSheetWarnings,
@@ -83,6 +84,7 @@ export function SheetFormPage() {
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [exportingPdf, setExportingPdf] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [duplicateSheetId, setDuplicateSheetId] = useState<string | null>(null)
   const [savedToast, setSavedToast] = useState<string | null>(null)
@@ -346,6 +348,39 @@ export function SheetFormPage() {
     }
   }
 
+  const handleExportPdf = async () => {
+    if (!bus) return
+    setExportingPdf(true)
+    try {
+      await downloadSingleSheetPdf({
+        bus,
+        sheetDate,
+        driverName,
+        conductorName,
+        cleanerName,
+        driverWage: parsedAmounts.driver_wage,
+        conductorWage: parsedAmounts.conductor_wage,
+        cleanerWage: parsedAmounts.cleaner_wage,
+        diesel: parsedAmounts.diesel,
+        oilGrease: parsedAmounts.oil_grease,
+        tyre: parsedAmounts.tyre,
+        spareParts: parsedAmounts.spare_parts,
+        workshop: parsedAmounts.workshop,
+        standFee: parsedAmounts.stand_fee,
+        washing: parsedAmounts.washing,
+        othersAmount: parsedAmounts.others_amount,
+        othersNote,
+        collection: parsedAmounts.collection,
+        batha: totals.batha,
+        expense: totals.expense,
+        balance: totals.balance,
+        customFields: parsedCustomFields,
+      })
+    } finally {
+      setExportingPdf(false)
+    }
+  }
+
   if (loading) {
     return (
       <div className="max-w-3xl space-y-4">
@@ -373,12 +408,23 @@ export function SheetFormPage() {
             Press Enter on any amount field to advance to the next field.
           </p>
         </div>
-        <Link
-          to={`/buses/${busId}/sheets`}
-          className="text-xs font-medium text-slate-600 hover:text-slate-900 underline self-start sm:self-auto"
-        >
-          ← Back to Sheets
-        </Link>
+        <div className="flex items-center gap-3 self-start sm:self-auto">
+          <button
+            type="button"
+            disabled={exportingPdf || !bus}
+            onClick={handleExportPdf}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd6d1] bg-white px-3 py-1.5 text-xs font-semibold text-[#0d2621] hover:bg-[#ebf1ee] disabled:opacity-50 cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>{exportingPdf ? 'Exporting…' : 'Export PDF'}</span>
+          </button>
+          <Link
+            to={`/buses/${busId}/sheets`}
+            className="text-xs font-medium text-slate-600 hover:text-slate-900 underline"
+          >
+            ← Back to Sheets
+          </Link>
+        </div>
       </div>
 
       {savedToast && <WarningBanner tone="success">{savedToast}</WarningBanner>}

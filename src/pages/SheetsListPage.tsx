@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { AlertTriangle, Award, ClipboardList, Plus, Trash2, TrendingUp } from 'lucide-react'
+import { AlertTriangle, Award, ClipboardList, Download, Plus, Trash2, TrendingUp } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
 import { useRealtimeRefresh } from '../lib/useRealtimeRefresh'
+import { downloadMonthlySheetsPdf } from '../lib/sheetPdfExport'
 import type { DailySheetComputed, DailySheetCustomField } from '../types/database'
 import {
   formatDisplayDate,
@@ -141,6 +142,7 @@ export function SheetsListPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [sheetToDelete, setSheetToDelete] = useState<DailySheetComputed | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [exportingPdf, setExportingPdf] = useState(false)
 
   // Managers are always pinned to current IST calendar month
   const activeMonth = isOwner ? selectedMonth : currentMonthIST
@@ -224,6 +226,21 @@ export function SheetsListPage() {
     }
   }
 
+  const handleExportMonthPdf = async () => {
+    if (!bus || sheets.length === 0) return
+    setExportingPdf(true)
+    try {
+      await downloadMonthlySheetsPdf({
+        bus,
+        yearMonth: activeMonth,
+        sheets,
+        customFieldsBySheet,
+      })
+    } finally {
+      setExportingPdf(false)
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -245,7 +262,7 @@ export function SheetsListPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {isOwner ? (
             <MonthYearSelect
               value={selectedMonth}
@@ -257,6 +274,15 @@ export function SheetsListPage() {
               {currentMonthIST} (Current Month)
             </span>
           )}
+          <button
+            type="button"
+            disabled={exportingPdf || sheets.length === 0}
+            onClick={handleExportMonthPdf}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd6d1] bg-white px-3 py-2 text-xs font-semibold text-[#0d2621] hover:bg-[#ebf1ee] disabled:opacity-50 cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>{exportingPdf ? 'Exporting…' : 'Export PDF'}</span>
+          </button>
           <Link
             to={`/buses/${busId}/sheets/new`}
             className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-slate-800"
@@ -335,6 +361,7 @@ export function SheetsListPage() {
                   {sheets.map((s) => {
                     const hasStandWarn = Number(s.stand_fee) !== 55
                     const hasNegWarn = Number(s.balance) < 0
+
                     return (
                       <tr key={s.id} className="hover:bg-slate-50">
                         <td className="py-3 px-4 font-medium text-slate-900 whitespace-nowrap">

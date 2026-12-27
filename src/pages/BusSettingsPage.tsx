@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
 import { formatINR, getCurrentMonthIST, getMonthDateBounds } from '../lib/format'
 import { downloadMonthlyExcelReport } from '../lib/monthlyExcelExport'
+import { downloadMonthlySheetsPdf } from '../lib/sheetPdfExport'
 import type {
   BusBreakExpense,
   BusInsurance,
@@ -53,7 +54,7 @@ export function BusSettingsPage() {
 
   const currentMonthIST = getCurrentMonthIST()
   const [exportMonth, setExportMonth] = useState(currentMonthIST)
-  const [exporting, setExporting] = useState(false)
+  const [exporting, setExporting] = useState<'excel' | 'pdf' | null>(null)
   const [exportMsg, setExportMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(
     null
   )
@@ -234,120 +235,162 @@ export function BusSettingsPage() {
     }
   }
 
+  const fetchMonthlyExportBundle = async () => {
+    if (!busId || !bus || !exportMonth) return null
+    const { start, end } = getMonthDateBounds(exportMonth)
+    const [sheetsRes, mechRes, laborRes, taxRes, insRes, tyreCasesRes, tyrePurchasesRes, breakExpRes] =
+      await Promise.all([
+        supabase
+          .from('daily_sheets_computed')
+          .select('*')
+          .eq('bus_id', busId)
+          .gte('sheet_date', start)
+          .lte('sheet_date', end)
+          .order('sheet_date', { ascending: true }),
+        supabase
+          .from('mechanical_works')
+          .select('*')
+          .eq('bus_id', busId)
+          .gte('work_date', start)
+          .lte('work_date', end)
+          .order('work_date', { ascending: true }),
+        supabase
+          .from('non_mechanical_labor')
+          .select('*')
+          .eq('bus_id', busId)
+          .gte('work_date', start)
+          .lte('work_date', end)
+          .order('work_date', { ascending: true }),
+        supabase
+          .from('bus_tax_records')
+          .select('*')
+          .eq('bus_id', busId)
+          .eq('status', 'paid')
+          .gte('paid_date', start)
+          .lte('paid_date', end),
+        supabase
+          .from('bus_insurance')
+          .select('*')
+          .eq('bus_id', busId)
+          .gte('start_date', start)
+          .lte('start_date', end),
+        supabase
+          .from('bus_tyre_cases')
+          .select('*')
+          .eq('bus_id', busId)
+          .gte('event_date', start)
+          .lte('event_date', end)
+          .order('event_date', { ascending: true }),
+        supabase
+          .from('bus_tyres')
+          .select('*')
+          .eq('bus_id', busId)
+          .gte('purchase_date', start)
+          .lte('purchase_date', end)
+          .order('purchase_date', { ascending: true }),
+        supabase
+          .from('bus_break_expenses')
+          .select('*')
+          .eq('bus_id', busId)
+          .gte('expense_date', start)
+          .lte('expense_date', end)
+          .order('expense_date', { ascending: true }),
+      ])
+
+    const firstErr =
+      sheetsRes.error ||
+      mechRes.error ||
+      laborRes.error ||
+      taxRes.error ||
+      insRes.error ||
+      tyreCasesRes.error ||
+      tyrePurchasesRes.error ||
+      breakExpRes.error
+    if (firstErr) {
+      setExportMsg({ tone: 'error', text: firstErr.message })
+      return null
+    }
+
+    const sheets = (sheetsRes.data ?? []) as DailySheetComputed[]
+    const sheetIds = sheets.map((s) => s.id)
+    let customFields: DailySheetCustomField[] = []
+    if (sheetIds.length > 0) {
+      const { data: cfData, error: cfErr } = await supabase
+        .from('daily_sheet_custom_fields')
+        .select('*')
+        .in('sheet_id', sheetIds)
+      if (cfErr) {
+        setExportMsg({ tone: 'error', text: cfErr.message })
+        return null
+      }
+      customFields = (cfData ?? []) as DailySheetCustomField[]
+    }
+
+    return {
+      bus,
+      yearMonth: exportMonth,
+      sheets,
+      customFields,
+      mechanicalWorks: (mechRes.data ?? []) as MechanicalWork[],
+      nonMechanicalLabor: (laborRes.data ?? []) as NonMechanicalLabor[],
+      taxRecords: (taxRes.data ?? []) as BusTaxRecord[],
+      insurancePolicies: (insRes.data ?? []) as BusInsurance[],
+      tyreResoles: (tyreCasesRes.data ?? []) as BusTyreCase[],
+      tyrePurchases: (tyrePurchasesRes.data ?? []) as BusTyre[],
+      breakExpenses: (breakExpRes.data ?? []) as BusBreakExpense[],
+    }
+  }
+
   const handleExportMonthlyExcel = async () => {
     if (!busId || !bus || !exportMonth) return
-    setExporting(true)
+    setExporting('excel')
     setExportMsg(null)
     try {
-      const { start, end } = getMonthDateBounds(exportMonth)
-      const [sheetsRes, mechRes, laborRes, taxRes, insRes, tyreCasesRes, tyrePurchasesRes, breakExpRes] =
-        await Promise.all([
-          supabase
-            .from('daily_sheets_computed')
-            .select('*')
-            .eq('bus_id', busId)
-            .gte('sheet_date', start)
-            .lte('sheet_date', end)
-            .order('sheet_date', { ascending: true }),
-          supabase
-            .from('mechanical_works')
-            .select('*')
-            .eq('bus_id', busId)
-            .gte('work_date', start)
-            .lte('work_date', end)
-            .order('work_date', { ascending: true }),
-          supabase
-            .from('non_mechanical_labor')
-            .select('*')
-            .eq('bus_id', busId)
-            .gte('work_date', start)
-            .lte('work_date', end)
-            .order('work_date', { ascending: true }),
-          supabase
-            .from('bus_tax_records')
-            .select('*')
-            .eq('bus_id', busId)
-            .eq('status', 'paid')
-            .gte('paid_date', start)
-            .lte('paid_date', end),
-          supabase
-            .from('bus_insurance')
-            .select('*')
-            .eq('bus_id', busId)
-            .gte('start_date', start)
-            .lte('start_date', end),
-          supabase
-            .from('bus_tyre_cases')
-            .select('*')
-            .eq('bus_id', busId)
-            .gte('event_date', start)
-            .lte('event_date', end)
-            .order('event_date', { ascending: true }),
-          supabase
-            .from('bus_tyres')
-            .select('*')
-            .eq('bus_id', busId)
-            .gte('purchase_date', start)
-            .lte('purchase_date', end)
-            .order('purchase_date', { ascending: true }),
-          supabase
-            .from('bus_break_expenses')
-            .select('*')
-            .eq('bus_id', busId)
-            .gte('expense_date', start)
-            .lte('expense_date', end)
-            .order('expense_date', { ascending: true }),
-        ])
-
-      const firstErr =
-        sheetsRes.error ||
-        mechRes.error ||
-        laborRes.error ||
-        taxRes.error ||
-        insRes.error ||
-        tyreCasesRes.error ||
-        tyrePurchasesRes.error ||
-        breakExpRes.error
-      if (firstErr) {
-        setExportMsg({ tone: 'error', text: firstErr.message })
-        return
-      }
-
-      const sheets = (sheetsRes.data ?? []) as DailySheetComputed[]
-      const sheetIds = sheets.map((s) => s.id)
-      let customFields: DailySheetCustomField[] = []
-      if (sheetIds.length > 0) {
-        const { data: cfData, error: cfErr } = await supabase
-          .from('daily_sheet_custom_fields')
-          .select('*')
-          .in('sheet_id', sheetIds)
-        if (cfErr) {
-          setExportMsg({ tone: 'error', text: cfErr.message })
-          return
-        }
-        customFields = (cfData ?? []) as DailySheetCustomField[]
-      }
-
-      const summary = await downloadMonthlyExcelReport({
-        bus,
-        yearMonth: exportMonth,
-        sheets,
-        customFields,
-        mechanicalWorks: (mechRes.data ?? []) as MechanicalWork[],
-        nonMechanicalLabor: (laborRes.data ?? []) as NonMechanicalLabor[],
-        taxRecords: (taxRes.data ?? []) as BusTaxRecord[],
-        insurancePolicies: (insRes.data ?? []) as BusInsurance[],
-        tyreResoles: (tyreCasesRes.data ?? []) as BusTyreCase[],
-        tyrePurchases: (tyrePurchasesRes.data ?? []) as BusTyre[],
-        breakExpenses: (breakExpRes.data ?? []) as BusBreakExpense[],
-      })
+      const bundle = await fetchMonthlyExportBundle()
+      if (!bundle) return
+      const summary = await downloadMonthlyExcelReport(bundle)
 
       setExportMsg({
         tone: 'success',
         text: `Downloaded Excel for ${exportMonth}: Whole Collection Balance ${formatINR(summary.wholeCollectionBalance)} − Monthly Expenses ${formatINR(summary.totalDeductions)} = Net Balance ${formatINR(summary.finalNetBalance)}.`,
       })
     } finally {
-      setExporting(false)
+      setExporting(null)
+    }
+  }
+
+  const handleExportMonthlyPdf = async () => {
+    if (!busId || !bus || !exportMonth) return
+    setExporting('pdf')
+    setExportMsg(null)
+    try {
+      const bundle = await fetchMonthlyExportBundle()
+      if (!bundle) return
+      const customFieldsBySheet: Record<string, DailySheetCustomField[]> = {}
+      for (const cf of bundle.customFields) {
+        if (!cf.sheet_id) continue
+        if (!customFieldsBySheet[cf.sheet_id]) customFieldsBySheet[cf.sheet_id] = []
+        customFieldsBySheet[cf.sheet_id].push(cf)
+      }
+      await downloadMonthlySheetsPdf({
+        bus: bundle.bus,
+        yearMonth: bundle.yearMonth,
+        sheets: bundle.sheets,
+        customFieldsBySheet,
+        mechanicalWorks: bundle.mechanicalWorks,
+        nonMechanicalLabor: bundle.nonMechanicalLabor,
+        taxRecords: bundle.taxRecords,
+        insurancePolicies: bundle.insurancePolicies,
+        tyreResoles: bundle.tyreResoles,
+        tyrePurchases: bundle.tyrePurchases,
+        breakExpenses: bundle.breakExpenses,
+      })
+      setExportMsg({
+        tone: 'success',
+        text: `Downloaded PDF report for ${exportMonth}.`,
+      })
+    } finally {
+      setExporting(null)
     }
   }
 
@@ -542,11 +585,11 @@ export function BusSettingsPage() {
         )}
       </div>
 
-      {/* Export Monthly Excel */}
+      {/* Export Monthly Excel & PDF */}
       <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
         <div className="flex items-center gap-2">
           <FileSpreadsheet className="h-4 w-4 text-slate-600" />
-          <h2 className="text-sm font-semibold text-slate-900">Export Monthly Excel (.xlsx)</h2>
+          <h2 className="text-sm font-semibold text-slate-900">Export Monthly Excel / PDF</h2>
         </div>
         <p className="text-xs text-slate-500">
           Downloads all daily collection sheets for the selected month along with mechanical works,
@@ -570,12 +613,21 @@ export function BusSettingsPage() {
           </div>
           <button
             type="button"
-            disabled={exporting || !exportMonth}
+            disabled={exporting !== null || !exportMonth}
             onClick={handleExportMonthlyExcel}
             className="inline-flex items-center justify-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>{exporting ? 'Preparing Excel…' : 'Export Excel (.xlsx)'}</span>
+            <span>{exporting === 'excel' ? 'Preparing Excel…' : 'Export Excel (.xlsx)'}</span>
+          </button>
+          <button
+            type="button"
+            disabled={exporting !== null || !exportMonth}
+            onClick={handleExportMonthlyPdf}
+            className="inline-flex items-center justify-center gap-1.5 rounded-md border border-[#cbd6d1] bg-white px-4 py-2 text-xs font-semibold text-[#0d2621] hover:bg-[#ebf1ee] disabled:opacity-50 cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>{exporting === 'pdf' ? 'Preparing PDF…' : 'Export PDF (.pdf)'}</span>
           </button>
         </div>
       </div>
