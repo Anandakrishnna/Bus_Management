@@ -799,10 +799,26 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
 
     // Break options & expense entry (positioned right above Bus & Team in sidebar)
     const navTexts = await page.getByRole('navigation').locator('a').allInnerTexts()
+    const mechIdx = navTexts.findIndex((t) => t.trim() === 'Mechanical')
+    const nonMechIdx = navTexts.findIndex((t) => t.trim() === 'Non-Mechanical')
+    expect(mechIdx).toBeGreaterThan(-1)
+    expect(nonMechIdx).toBe(mechIdx + 1)
+
     const breakIdx = navTexts.findIndex((t) => t.trim() === 'Break')
     const settingsIdx = navTexts.findIndex((t) => t.trim() === 'Bus & Team')
     expect(breakIdx).toBeGreaterThan(-1)
     expect(settingsIdx).toBe(breakIdx + 1)
+
+    await page.getByRole('link', { name: 'Non-Mechanical', exact: true }).click()
+    await expect(page.getByText(/Non-Mechanical Expenses/i)).toBeVisible()
+    await page.getByRole('button', { name: /add non-mechanical expense/i }).first().click()
+    await page.getByLabel(/expense item \/ description/i).fill('Music Set & Speakers')
+    await page.getByLabel(/expense amount/i).fill('1800')
+    await page.getByRole('button', { name: /save expense/i }).click()
+    await expect(
+      page.getByRole('cell', { name: 'Music Set & Speakers', exact: true })
+    ).toBeVisible()
+    await expect(page.getByText('₹1,800').first()).toBeVisible()
 
     await page.getByRole('link', { name: 'Break', exact: true }).click()
     await expect(page.getByText(/Break Options & Expense Entry/i)).toBeVisible()

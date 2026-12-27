@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Music,
   ReceiptIndianRupee,
   Settings,
   ShieldAlert,
@@ -82,6 +83,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         { to: `/buses/${activeBus.id}/insurance`, label: 'Insurance', icon: ShieldCheck, ownerOnly: true },
         { to: `/buses/${activeBus.id}/tyres`, label: 'Tyres', icon: Disc, ownerOnly: true },
         { to: `/buses/${activeBus.id}/mechanical`, label: 'Mechanical', icon: Wrench, ownerOnly: true },
+        {
+          to: `/buses/${activeBus.id}/non-mechanical`,
+          label: 'Non-Mechanical',
+          icon: Music,
+          ownerOnly: true,
+        },
         { to: `/buses/${activeBus.id}/reports`, label: 'Reports', icon: FileSpreadsheet, ownerOnly: true },
         { to: `/buses/${activeBus.id}/break`, label: 'Break', icon: CalendarClock, ownerOnly: true },
         { to: `/buses/${activeBus.id}/settings`, label: 'Bus & Team', icon: Settings, ownerOnly: true },
@@ -233,35 +240,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      {/* Desktop Top Utility Bar */}
-      <header className="hidden lg:flex lg:pl-64 sticky top-0 z-20 h-14 bg-white/95 backdrop-blur border-b border-[#e2e9e6] items-center justify-between px-6">
-        <div className="flex items-center gap-2.5 text-xs text-[#60746d]">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ebf1ee] px-2.5 py-1 font-medium text-[#0d2621]">
-            <span className="live-dot" aria-hidden="true" />
-            <span>{activeBus ? activeBus.registration_number : 'Fleet Overview'}</span>
-          </span>
-          {activeBus?.route && (
-            <span className="text-xs text-[#60746d] truncate max-w-md">{activeBus.route}</span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-3">
-          {activeRole && (
-            <span className="rounded-full bg-[#fef9e7] border border-[#f5da88] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[#9f6d0d]">
-              {activeRole}
-            </span>
-          )}
-          <div className="flex items-center gap-2 pl-2 border-l border-[#e2e9e6]">
-            <span className="h-7 w-7 rounded-full bg-[#0d2621] text-[#dfb032] text-xs font-bold flex items-center justify-center">
-              {avatarInitial}
-            </span>
-            <span className="text-xs font-medium text-[#0d2621] max-w-[160px] truncate">
-              {displayName}
-            </span>
-          </div>
-        </div>
-      </header>
-
       {/* Mobile Header (<1024px) */}
       <header className="lg:hidden sticky top-0 z-30 h-14 bg-white border-b border-[#e2e9e6] px-4 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2.5 text-[#0d2621]">
@@ -380,7 +358,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Main Content */}
       <main className="flex-1 lg:pl-64 pb-24 lg:pb-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-6">{children}</div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-5">{children}</div>
       </main>
 
       {/* Mobile Bottom Nav (<1024px) */}

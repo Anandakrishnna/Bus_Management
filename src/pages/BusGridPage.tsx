@@ -523,12 +523,12 @@ export function BusGridPage() {
 
                 <Link
                   to={targetPath}
-                  className="flex items-center justify-between text-xs font-semibold text-[#0f766e] pt-3 border-t border-[#ebf1ee] hover:text-[#0d2621]"
+                  className="group flex items-center justify-between w-full rounded-lg bg-[#0d2621] px-3.5 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-[#163830] active:scale-[0.99] transition-all"
                 >
                   <span>
                     {bus.role === 'owner' ? 'Open workspace' : 'Open current-month sheets'}
                   </span>
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                 </Link>
               </div>
             )

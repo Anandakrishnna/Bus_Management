@@ -20,6 +20,7 @@ import { TaxPage } from './pages/TaxPage'
 import { InsurancePage } from './pages/InsurancePage'
 import { TyresPage } from './pages/TyresPage'
 import { MechanicalPage } from './pages/MechanicalPage'
+import { NonMechanicalPage } from './pages/NonMechanicalPage'
 import { BreakPage } from './pages/BreakPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { AdminAnalyticsPage } from './pages/AdminAnalyticsPage'
@@ -133,6 +134,14 @@ function AppRoutes() {
               element={
                 <AppShell>
                   <MechanicalPage />
+                </AppShell>
+              }
+            />
+            <Route
+              path="non-mechanical"
+              element={
+                <AppShell>
+                  <NonMechanicalPage />
                 </AppShell>
               }
             />

@@ -493,7 +493,7 @@ export function BusDashboardPage() {
             </Link>
 
             <Link
-              to={`/buses/${busId}/mechanical`}
+              to={`/buses/${busId}/non-mechanical`}
               className="bg-white border border-[#e2e9e6] hover:border-[#0d2621] rounded-xl p-3.5 transition-colors flex items-center gap-3"
             >
               <span className="h-8 w-8 rounded-lg bg-[#f4f7f6] text-[#29423a] flex items-center justify-center shrink-0">
@@ -504,7 +504,7 @@ export function BusDashboardPage() {
                   {formatINR(deductions.labor)}
                 </p>
                 <p className="text-[11px] text-[#60746d] truncate">
-                  Labor ({monthLabor.length})
+                  Non-Mech ({monthLabor.length})
                 </p>
               </div>
             </Link>
