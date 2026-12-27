@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
-  BarChart3,
   Bus as BusIcon,
   CalendarClock,
   ClipboardList,
@@ -13,7 +12,6 @@ import {
   Music,
   ReceiptIndianRupee,
   Settings,
-  ShieldAlert,
   ShieldCheck,
   Wrench,
   X,
@@ -33,7 +31,7 @@ interface NavItem {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { busId } = useParams<{ busId: string }>()
-  const { user, buses, isAdmin, getBusRole, signOut } = useAuth()
+  const { user, buses, getBusRole, signOut } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -208,15 +206,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               </NavLink>
             )
           })}
-
-          {isAdmin && (
-            <div className="pt-3 mt-3 border-t border-white/10">
-              <NavLink to="/admin" className={({ isActive }) => sidebarNavClass(isActive)}>
-                <BarChart3 className="h-4 w-4 shrink-0" />
-                <span>Admin Analytics</span>
-              </NavLink>
-            </div>
-          )}
         </nav>
 
         <div className="p-3 border-t border-white/10 space-y-2">
@@ -329,16 +318,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </NavLink>
                 )
               })}
-              {isAdmin && (
-                <NavLink
-                  to="/admin"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={({ isActive }) => sidebarNavClass(isActive)}
-                >
-                  <ShieldAlert className="h-4 w-4" />
-                  <span>Admin Analytics</span>
-                </NavLink>
-              )}
             </div>
 
             <div className="pt-3 border-t border-white/10 space-y-2">

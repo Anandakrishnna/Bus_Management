@@ -1,89 +1,81 @@
 import { isSupabaseConfigured, supabase } from './supabase'
 
-const UUID_REGEX = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi
-const EMAIL_REGEX = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi
+const SENSITIVE_KEY_RE = /password|secret|token|otp|auth|key|cookie|credential/i
 
-let lastKey = ''
-let lastTs = 0
-let handlersInstalled = false
-
-export function sanitizeRoute(pathname: string): string {
-  return pathname.replace(UUID_REGEX, ':id').slice(0, 120) || '/'
+function sanitizeValue(value: unknown): unknown {
+  if (value == null) return value
+  if (typeof value === 'string') {
+    return value.length > 300 ? `${value.slice(0, 300)}…` : value
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return value
+  }
+  if (Array.isArray(value)) {
+    return value.slice(0, 25).map(sanitizeValue)
+  }
+  if (typeof value === 'object') {
+    const clean: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (SENSITIVE_KEY_RE.test(k)) continue
+      if (v === '' || v == null) continue
+      clean[k] = sanitizeValue(v)
+    }
+    return clean
+  }
+  return String(value)
 }
 
-export function sanitizeErrorMessage(msg: string): string {
-  return msg
-    .replace(EMAIL_REGEX, '[email]')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 400)
+export interface LogAppErrorInput {
+  module: string
+  errorMessage: string
+  route?: string
+  submittedInput?: Record<string, unknown> | null
+  userId?: string | null
+  userEmail?: string | null
 }
 
 /**
- * Records sanitized application/API errors for admin diagnostics.
- * Never logs keystrokes, form values, passwords, or private bus financials.
+ * Records client errors and non-sensitive form submission context to `public.app_error_logs`
+ * so whitelisted app_admins can inspect and resolve issues. Never logs passwords, OTPs, or tokens.
  */
-export async function reportAppError(input: {
-  context: string
-  message: string
-  code?: string | null
-  route?: string
-}): Promise<void> {
-  if (!isSupabaseConfigured) return
-  if (typeof supabase?.auth?.getUser !== 'function' || typeof supabase?.from !== 'function') {
-    return
-  }
-
-  const safeMsg = sanitizeErrorMessage(input.message || 'Unknown error')
-  const safeRoute = sanitizeRoute(
-    input.route ?? (typeof window !== 'undefined' ? window.location.pathname : '/')
-  )
-  const key = `${input.context}:${safeRoute}:${safeMsg}`
-  const now = Date.now()
-  if (key === lastKey && now - lastTs < 5000) return
-  lastKey = key
-  lastTs = now
-
+export async function logAppError(input: LogAppErrorInput): Promise<void> {
   try {
-    const { data } = await supabase.auth.getUser()
-    const userId = data?.user?.id
+    if (!isSupabaseConfigured || typeof supabase?.from !== 'function') return
+
+    const route =
+      input.route ??
+      (typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/')
+
+    // Do not log form inputs from auth screens
+    if (/^\/(login|reset-password)/i.test(route)) return
+
+    let userId = input.userId ?? null
+    let userEmail = input.userEmail ?? null
+
+    if (!userId && typeof supabase.auth?.getUser === 'function') {
+      const { data } = await supabase.auth.getUser()
+      userId = data?.user?.id ?? null
+      userEmail = data?.user?.email ?? null
+    }
+
+    // RLS requires an authenticated user
     if (!userId) return
+
+    const sanitized =
+      input.submittedInput != null
+        ? (sanitizeValue(input.submittedInput) as Record<string, unknown>)
+        : null
 
     await supabase.from('app_error_logs').insert({
       user_id: userId,
-      route: safeRoute,
-      context: input.context.slice(0, 80),
-      error_code: input.code ? String(input.code).slice(0, 40) : null,
-      error_message: safeMsg,
+      user_email: userEmail,
+      route,
+      module: input.module,
+      error_message: input.errorMessage.slice(0, 1000),
+      submitted_input:
+        sanitized && Object.keys(sanitized).length > 0 ? sanitized : null,
     })
   } catch {
-    // Error telemetry must never break user flows
+    // Telemetry must never disrupt the user's primary workflow
   }
-}
-
-export function installGlobalErrorHandlers(): void {
-  if (handlersInstalled || typeof window === 'undefined') return
-  handlersInstalled = true
-
-  window.addEventListener('error', (event) => {
-    const msg = event.message || (event.error instanceof Error ? event.error.message : 'Script error')
-    void reportAppError({
-      context: 'window_error',
-      message: msg,
-    })
-  })
-
-  window.addEventListener('unhandledrejection', (event) => {
-    const reason = event.reason
-    const msg =
-      reason instanceof Error
-        ? reason.message
-        : typeof reason === 'string'
-          ? reason
-          : 'Unhandled promise rejection'
-    void reportAppError({
-      context: 'unhandled_rejection',
-      message: msg,
-    })
-  })
 }

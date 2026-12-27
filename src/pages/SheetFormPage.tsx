@@ -19,6 +19,7 @@ import {
   DuplicateSheetDateError,
   saveDailySheet,
 } from '../lib/sheetsService'
+import { logAppError } from '../lib/errorLogger'
 import {
   formatDisplayDate,
   formatINR,
@@ -311,14 +312,31 @@ export function SheetFormPage() {
         navigate(`/buses/${busId}/sheets/${savedId}`, { replace: true })
       }
     } catch (err) {
+      const msg =
+        err instanceof DuplicateSheetDateError
+          ? `A sheet already exists for ${formatDisplayDate(sheetDate)} on this bus.`
+          : err instanceof Error
+            ? err.message
+            : 'Failed to save sheet.'
       if (err instanceof DuplicateSheetDateError) {
         setDuplicateSheetId(err.existingSheetId)
-        setErrorMsg(
-          `A sheet already exists for ${formatDisplayDate(sheetDate)} on this bus.`
-        )
-      } else {
-        setErrorMsg(err instanceof Error ? err.message : 'Failed to save sheet.')
       }
+      setErrorMsg(msg)
+      void logAppError({
+        module: 'Daily Sheet',
+        errorMessage: msg,
+        submittedInput: {
+          busId,
+          sheetDate,
+          driverName,
+          conductorName,
+          cleanerName,
+          collection: parsedAmounts.collection,
+          diesel: parsedAmounts.diesel,
+          standFee: parsedAmounts.stand_fee,
+          customFields: parsedCustomFields,
+        },
+      })
     } finally {
       setSaving(false)
     }

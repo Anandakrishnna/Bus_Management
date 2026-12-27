@@ -886,7 +886,7 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
   }) => {
     const db = createInitialDb()
 
-    // AT-10: non-admin redirected from /admin
+    // AT-10: client app has no admin dashboard route; even admin users are redirected home
     const nonAdminCtx = await browser.newContext()
     const nonAdminPage = await nonAdminCtx.newPage()
     await signInAs(nonAdminPage, db, 'owner-1')
@@ -894,14 +894,13 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
     await expect(nonAdminPage).toHaveURL(/\/$/)
     await nonAdminCtx.close()
 
-    // AT-10: app_admins user sees aggregate counts only
     const adminCtx = await browser.newContext()
     const adminPage = await adminCtx.newPage()
     await signInAs(adminPage, db, 'admin-1')
     await adminPage.goto('/admin')
-    await expect(adminPage.getByText('Platform Usage Analytics')).toBeVisible()
-    await expect(adminPage.getByText('Total Buses')).toBeVisible()
-    await expect(adminPage.getByText('KL07AB1234')).toHaveCount(0)
+    await expect(adminPage).toHaveURL(/\/$/)
+    await adminPage.getByRole('link', { name: 'My Buses' }).waitFor()
+    await expect(adminPage.getByRole('link', { name: /admin analytics/i })).toHaveCount(0)
     await adminCtx.close()
 
     // AT-11: Phone viewport (390x844) + Laptop viewport (1280x800) share live state

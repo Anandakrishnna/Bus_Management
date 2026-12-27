@@ -1,5 +1,4 @@
 import { supabase } from './supabase'
-import { reportAppError } from './errorLogger'
 import type { DailySheetCustomField } from '../types/database'
 
 export interface SaveSheetPayload {
@@ -81,11 +80,6 @@ export async function saveDailySheet(payload: SaveSheetPayload): Promise<string>
     error?.message?.toLowerCase().includes('could not find the function')
 
   if (!isMissingRpc) {
-    void reportAppError({
-      context: 'save_daily_sheet',
-      code: error?.code,
-      message: error?.message || 'Failed to save daily sheet',
-    })
     throw new Error(error?.message || 'Failed to save daily sheet')
   }
 

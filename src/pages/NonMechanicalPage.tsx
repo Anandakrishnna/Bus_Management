@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { useParams } from 'react-router-dom'
 import { Music, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { logAppError } from '../lib/errorLogger'
 import { supabase } from '../lib/supabase'
 import { useRealtimeRefresh } from '../lib/useRealtimeRefresh'
 import type { NonMechanicalLabor } from '../types/database'
@@ -154,6 +155,11 @@ export function NonMechanicalPage() {
           .eq('id', editingId)
         if (error) {
           setErrorMsg(error.message)
+          void logAppError({
+            module: 'Non-Mechanical Expense',
+            errorMessage: error.message,
+            submittedInput: payload,
+          })
           return
         }
         setToastMsg('Non-mechanical expense updated.')
@@ -161,6 +167,11 @@ export function NonMechanicalPage() {
         const { error } = await supabase.from('non_mechanical_labor').insert(payload)
         if (error) {
           setErrorMsg(error.message)
+          void logAppError({
+            module: 'Non-Mechanical Expense',
+            errorMessage: error.message,
+            submittedInput: payload,
+          })
           return
         }
         setToastMsg('Non-mechanical expense added.')

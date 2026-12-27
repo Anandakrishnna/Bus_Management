@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { useParams } from 'react-router-dom'
 import { CalendarClock, CheckCircle2, Pencil, Plus, Store, Trash2, Wrench } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { logAppError } from '../lib/errorLogger'
 import { supabase } from '../lib/supabase'
 import { useRealtimeRefresh } from '../lib/useRealtimeRefresh'
 import type { BusBreakExpense } from '../types/database'
@@ -204,6 +205,11 @@ export function BreakPage() {
           .eq('id', editingId)
         if (error) {
           setErrorMsg(error.message)
+          void logAppError({
+            module: 'Break Expense',
+            errorMessage: error.message,
+            submittedInput: payload,
+          })
           return
         }
         setToastMsg('Break expense updated.')
@@ -211,6 +217,11 @@ export function BreakPage() {
         const { error } = await supabase.from('bus_break_expenses').insert(payload)
         if (error) {
           setErrorMsg(error.message)
+          void logAppError({
+            module: 'Break Expense',
+            errorMessage: error.message,
+            submittedInput: payload,
+          })
           return
         }
         setToastMsg('Break expense logged.')

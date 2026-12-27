@@ -1,10 +1,6 @@
-import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
-import { ErrorBoundary } from './components/ErrorBoundary'
-import { installGlobalErrorHandlers } from './lib/errorLogger'
 import {
-  AdminOnlyRoute,
   AnyOwnerRoute,
   BusAccessRoute,
   OwnerOnlyRoute,
@@ -26,7 +22,6 @@ import { MechanicalPage } from './pages/MechanicalPage'
 import { NonMechanicalPage } from './pages/NonMechanicalPage'
 import { BreakPage } from './pages/BreakPage'
 import { ReportsPage } from './pages/ReportsPage'
-import { AdminAnalyticsPage } from './pages/AdminAnalyticsPage'
 
 function AppRoutes() {
   return (
@@ -166,18 +161,6 @@ function AppRoutes() {
             />
           </Route>
         </Route>
-
-        {/* Platform operator analytics (whitelisted app_admins only) */}
-        <Route element={<AdminOnlyRoute />}>
-          <Route
-            path="/admin"
-            element={
-              <AppShell>
-                <AdminAnalyticsPage />
-              </AppShell>
-            }
-          />
-        </Route>
       </Route>
 
       {/* Fallback */}
@@ -187,17 +170,11 @@ function AppRoutes() {
 }
 
 export default function App() {
-  useEffect(() => {
-    installGlobalErrorHandlers()
-  }, [])
-
   return (
-    <ErrorBoundary>
-      <BrowserRouter>
-        <AuthProvider>
-          <AppRoutes />
-        </AuthProvider>
-      </BrowserRouter>
-    </ErrorBoundary>
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
   )
 }

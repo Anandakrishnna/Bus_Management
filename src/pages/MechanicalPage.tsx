@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { useParams } from 'react-router-dom'
 import { Hammer, Plus, Trash2, Wrench } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { logAppError } from '../lib/errorLogger'
 import { supabase } from '../lib/supabase'
 import type { MechanicalWork, NonMechanicalLabor } from '../types/database'
 import {
@@ -164,6 +165,11 @@ export function MechanicalPage() {
           .eq('id', editingMechId)
         if (error) {
           setErrorMsg(error.message)
+          void logAppError({
+            module: 'Mechanical Work',
+            errorMessage: error.message,
+            submittedInput: payload,
+          })
           return
         }
         setToastMsg('Mechanical work record updated.')
@@ -171,6 +177,11 @@ export function MechanicalPage() {
         const { error } = await supabase.from('mechanical_works').insert(payload)
         if (error) {
           setErrorMsg(error.message)
+          void logAppError({
+            module: 'Mechanical Work',
+            errorMessage: error.message,
+            submittedInput: payload,
+          })
           return
         }
         setToastMsg('Mechanical work record added.')

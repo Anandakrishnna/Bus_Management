@@ -172,19 +172,43 @@ export interface AppUsageStats {
   sheets_last_7_days: number
   sheets_last_30_days: number
   active_users_last_30_days: number
-  total_signed_in_users?: number
-  signed_in_last_24h?: number
-  signed_in_last_7d?: number
+}
+
+export interface AdminOverviewStats {
+  total_users: number
+  logged_in_last_24h: number
+  logged_in_last_7d: number
+  logged_in_last_30d: number
+  total_owners: number
+  total_managers: number
+  total_buses: number
+  sheets_last_7_days: number
+  sheets_last_30_days: number
+  open_errors_count: number
+  resolved_errors_count: number
+}
+
+export interface AdminMemberActivity {
+  user_id: string
+  email: string
+  full_name: string | null
+  created_at: string
+  last_sign_in_at: string | null
+  owned_buses_count: number
+  managed_buses_count: number
+  sheets_logged_count: number
 }
 
 export interface AppErrorLog {
   id: string
   user_id: string | null
+  user_email: string | null
   route: string
-  context: string
-  error_code: string | null
+  module: string
   error_message: string
-  status: 'open' | 'cleared'
+  submitted_input: Record<string, unknown> | null
+  status: 'open' | 'resolved'
+  resolved_at: string | null
+  resolved_by: string | null
   created_at: string
-  cleared_at: string | null
 }

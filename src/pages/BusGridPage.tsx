@@ -10,6 +10,7 @@ import {
   ShieldAlert,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { logAppError } from '../lib/errorLogger'
 import { supabase } from '../lib/supabase'
 import {
   daysBetween,
@@ -179,6 +180,20 @@ export function BusGridPage() {
       })
       if (error) {
         setErrorMsg(error.message)
+        void logAppError({
+          module: 'Bus Registration',
+          errorMessage: error.message,
+          submittedInput: {
+            registrationNumber: regNo,
+            name,
+            route,
+            registrationYear: parsedYear,
+            brakeDate,
+            insStartDate,
+            insEndDate,
+            lastTaxPaidDueDate,
+          },
+        })
         return
       }
       setRegNo('')
