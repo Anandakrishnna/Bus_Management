@@ -172,4 +172,19 @@ export interface AppUsageStats {
   sheets_last_7_days: number
   sheets_last_30_days: number
   active_users_last_30_days: number
+  total_signed_in_users?: number
+  signed_in_last_24h?: number
+  signed_in_last_7d?: number
+}
+
+export interface AppErrorLog {
+  id: string
+  user_id: string | null
+  route: string
+  context: string
+  error_code: string | null
+  error_message: string
+  status: 'open' | 'cleared'
+  created_at: string
+  cleared_at: string | null
 }

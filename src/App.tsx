@@ -1,5 +1,8 @@
+import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { installGlobalErrorHandlers } from './lib/errorLogger'
 import {
   AdminOnlyRoute,
   AnyOwnerRoute,
@@ -184,11 +187,17 @@ function AppRoutes() {
 }
 
 export default function App() {
+  useEffect(() => {
+    installGlobalErrorHandlers()
+  }, [])
+
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <AppRoutes />
-      </AuthProvider>
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
   )
 }
