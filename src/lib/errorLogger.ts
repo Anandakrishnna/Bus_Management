@@ -1,6 +1,6 @@
 import { isSupabaseConfigured, supabase } from './supabase'
 
-const SENSITIVE_KEY_RE = /password|secret|token|otp|auth|key|cookie|credential/i
+const SENSITIVE_KEY_RE = /password|secret|token|otp|auth|key|cookie|credential|invite.?code/i
 
 function sanitizeValue(value: unknown): unknown {
   if (value == null) return value

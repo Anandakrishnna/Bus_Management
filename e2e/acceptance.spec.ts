@@ -80,6 +80,20 @@ interface MockDb {
   mechanical_works: Array<Record<string, unknown>>
   non_mechanical_labor: Array<Record<string, unknown>>
   bus_break_expenses: Array<Record<string, unknown>>
+  bus_member_invites: Array<{
+    id: string
+    bus_id: string
+    invited_email: string
+    role: 'owner' | 'manager'
+    code: string
+    status: 'invited' | 'requested' | 'approved' | 'rejected' | 'cancelled'
+    invited_by: string
+    requested_by: string | null
+    requester_name: string | null
+    requested_at: string | null
+    reviewed_at: string | null
+    created_at: string
+  }>
   app_admins: Array<{ user_id: string; created_at: string }>
 }
 
@@ -127,6 +141,7 @@ function createInitialDb(): MockDb {
       'owner-1': { id: 'owner-1', email: 'owner1@example.com', full_name: 'Owner One' },
       'owner-2': { id: 'owner-2', email: 'owner2@example.com', full_name: 'Owner Two' },
       'mgr-1': { id: 'mgr-1', email: 'manager@example.com', full_name: 'Manager One' },
+      'new-mgr': { id: 'new-mgr', email: 'newmgr@example.com', full_name: 'New Manager' },
       'admin-1': { id: 'admin-1', email: 'admin@example.com', full_name: 'App Admin' },
     },
     buses: [
@@ -265,6 +280,7 @@ function createInitialDb(): MockDb {
     mechanical_works: [],
     non_mechanical_labor: [],
     bus_break_expenses: [],
+    bus_member_invites: [],
     app_admins: [{ user_id: 'admin-1', created_at: '2026-01-01T00:00:00Z' }],
   }
   void today
@@ -502,6 +518,204 @@ async function attachMockSupabase(page: Page, db: MockDb, activeUserId: string) 
         contentType: 'application/json',
         body: JSON.stringify(savedId),
       })
+      return
+    }
+
+    if (rpcName === 'create_bus_member_invite') {
+      const busId = String(body.p_bus_id)
+      const email = String(body.p_email ?? '').trim().toLowerCase()
+      const role = body.p_role === 'owner' ? 'owner' : 'manager'
+      const code = String(body.p_code ?? '').trim()
+      const existing = db.bus_member_invites.find(
+        (i) =>
+          i.bus_id === busId &&
+          i.invited_email === email &&
+          (i.status === 'invited' || i.status === 'requested')
+      )
+      if (existing) {
+        existing.role = role
+        existing.code = code
+        existing.status = 'invited'
+        existing.invited_by = activeUserId
+        existing.requested_by = null
+        existing.requested_at = null
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(existing.id),
+        })
+        return
+      }
+      const id = `inv-${db.bus_member_invites.length + 1}`
+      db.bus_member_invites.push({
+        id,
+        bus_id: busId,
+        invited_email: email,
+        role,
+        code,
+        status: 'invited',
+        invited_by: activeUserId,
+        requested_by: null,
+        requester_name: null,
+        requested_at: null,
+        reviewed_at: null,
+        created_at: new Date().toISOString(),
+      })
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(id) })
+      return
+    }
+
+    if (rpcName === 'request_bus_member_access') {
+      const email = String(body.p_email ?? '').trim().toLowerCase()
+      const code = String(body.p_code ?? '').trim()
+      const callerEmail = (db.users[activeUserId]?.email ?? '').toLowerCase()
+      if (callerEmail !== email) {
+        await route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            message: `Please enter the exact email address you signed in with (${callerEmail})`,
+          }),
+        })
+        return
+      }
+      const matched = db.bus_member_invites.filter(
+        (i) => i.invited_email === email && i.status === 'invited' && i.code === code
+      )
+      if (matched.length === 0) {
+        await route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            message: 'No matching invite found for this email and password/code',
+          }),
+        })
+        return
+      }
+      const now = new Date().toISOString()
+      const rows = matched.map((inv) => {
+        inv.status = 'requested'
+        inv.requested_by = activeUserId
+        inv.requester_name = db.users[activeUserId]?.full_name ?? email
+        inv.requested_at = now
+        const bus = db.buses.find((b) => b.id === inv.bus_id)
+        return {
+          invite_id: inv.id,
+          bus_id: inv.bus_id,
+          registration_number: bus?.registration_number ?? '',
+          bus_name: bus?.name ?? null,
+          role: inv.role,
+        }
+      })
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) })
+      return
+    }
+
+    if (rpcName === 'review_bus_member_request') {
+      const invId = String(body.p_invite_id)
+      const approve = Boolean(body.p_approve)
+      const inv = db.bus_member_invites.find((i) => i.id === invId)
+      if (!inv || inv.status !== 'requested' || !inv.requested_by) {
+        await route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Invite request not found' }),
+        })
+        return
+      }
+      if (approve) {
+        if (inv.role === 'owner') {
+          db.bus_owners.push({
+            bus_id: inv.bus_id,
+            owner_id: inv.requested_by,
+            created_at: new Date().toISOString(),
+          })
+        } else {
+          db.bus_managers.push({
+            bus_id: inv.bus_id,
+            manager_id: inv.requested_by,
+            created_at: new Date().toISOString(),
+          })
+        }
+        inv.status = 'approved'
+      } else {
+        inv.status = 'rejected'
+      }
+      inv.reviewed_at = new Date().toISOString()
+      await route.fulfill({ status: 200, contentType: 'application/json', body: 'null' })
+      return
+    }
+
+    if (rpcName === 'cancel_bus_member_invite') {
+      const invId = String(body.p_invite_id)
+      db.bus_member_invites = db.bus_member_invites.filter((i) => i.id !== invId)
+      await route.fulfill({ status: 200, contentType: 'application/json', body: 'null' })
+      return
+    }
+
+    if (rpcName === 'get_bus_member_invites') {
+      const busId = String(body.p_bus_id)
+      const list = db.bus_member_invites
+        .filter(
+          (i) => i.bus_id === busId && (i.status === 'invited' || i.status === 'requested')
+        )
+        .map((i) => ({
+          id: i.id,
+          bus_id: i.bus_id,
+          invited_email: i.invited_email,
+          role: i.role,
+          status: i.status,
+          invited_by: i.invited_by,
+          requested_by: i.requested_by,
+          requester_name: i.requester_name,
+          requested_at: i.requested_at,
+          reviewed_at: i.reviewed_at,
+          created_at: i.created_at,
+          can_review: true,
+        }))
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) })
+      return
+    }
+
+    if (rpcName === 'get_my_bus_access_requests') {
+      const list = db.bus_member_invites
+        .filter(
+          (i) =>
+            i.requested_by === activeUserId &&
+            (i.status === 'requested' || i.status === 'rejected')
+        )
+        .map((i) => {
+          const bus = db.buses.find((b) => b.id === i.bus_id)
+          return {
+            id: i.id,
+            bus_id: i.bus_id,
+            registration_number: bus?.registration_number ?? '',
+            bus_name: bus?.name ?? null,
+            role: i.role,
+            status: i.status,
+            requested_at: i.requested_at,
+            reviewed_at: i.reviewed_at,
+          }
+        })
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) })
+      return
+    }
+
+    if (rpcName === 'get_pending_owner_access_request_counts') {
+      const ownedBusIds = new Set(
+        db.bus_owners.filter((o) => o.owner_id === activeUserId).map((o) => o.bus_id)
+      )
+      const counts = new Map<string, number>()
+      for (const inv of db.bus_member_invites) {
+        if (inv.status === 'requested' && ownedBusIds.has(inv.bus_id)) {
+          counts.set(inv.bus_id, (counts.get(inv.bus_id) ?? 0) + 1)
+        }
+      }
+      const rows = Array.from(counts.entries()).map(([bus_id, pending_count]) => ({
+        bus_id,
+        pending_count,
+      }))
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) })
       return
     }
 
@@ -921,5 +1135,50 @@ test.describe('PRD Acceptance Tests (AT-1 to AT-11)', () => {
 
     await phoneCtx.close()
     await laptopCtx.close()
+  })
+
+  test('AT-12: main owner invites member with password/code, invitee requests with same details, owner accepts', async ({
+    browser,
+  }) => {
+    const db = createInitialDb()
+
+    const ownerCtx = await browser.newContext()
+    const ownerPage = await ownerCtx.newPage()
+    await signInAs(ownerPage, db, 'owner-1')
+    await ownerPage.goto('/buses/bus-1/settings')
+
+    await ownerPage.getByLabel('Member email').fill('newmgr@example.com')
+    await ownerPage.getByLabel('Invite password or code').fill('buspass99')
+    await ownerPage.getByLabel('Member role').selectOption('manager')
+    await ownerPage.getByRole('button', { name: /add member/i }).click()
+    await expect(ownerPage.getByText(/Invite created for newmgr@example.com/i)).toBeVisible()
+
+    // Invitee signs in BEFORE owner accepts -> still sees no buses
+    const mgrCtx = await browser.newContext()
+    const mgrPage = await mgrCtx.newPage()
+    await signInAs(mgrPage, db, 'new-mgr')
+    await mgrPage.goto('/')
+    await expect(mgrPage.getByText('No buses linked yet')).toBeVisible()
+
+    // Invitee enters matching email & password/code to send request
+    await mgrPage.getByRole('button', { name: /join bus with code/i }).click()
+    await mgrPage.getByLabel(/invited email/i).fill('newmgr@example.com')
+    await mgrPage.getByLabel(/invite password \/ code/i).fill('buspass99')
+    await mgrPage.getByRole('button', { name: /request access/i }).click()
+    await expect(mgrPage.getByText(/Access request sent for KL07AB1234/i)).toBeVisible()
+    await expect(mgrPage.getByText(/Pending approval for KL07AB1234/i)).toBeVisible()
+
+    // Owner reloads settings, sees pending request, and clicks Accept
+    await ownerPage.reload()
+    await expect(ownerPage.getByText(/Access Requests Waiting for Acceptance/i)).toBeVisible()
+    await ownerPage.getByRole('button', { name: /^accept$/i }).click()
+    await expect(ownerPage.getByText(/Accepted newmgr@example.com as Manager/i)).toBeVisible()
+
+    // Invitee now sees KL07AB1234 after reload
+    await mgrPage.reload()
+    await expect(mgrPage.getByRole('link', { name: /KL07AB1234/i }).first()).toBeVisible()
+
+    await ownerCtx.close()
+    await mgrCtx.close()
   })
 })

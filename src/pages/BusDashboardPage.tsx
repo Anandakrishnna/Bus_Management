@@ -113,6 +113,7 @@ export function BusDashboardPage() {
   const [monthBreakExpenses, setMonthBreakExpenses] = useState<BusBreakExpense[]>([])
   const [recentSheets, setRecentSheets] = useState<DailySheetComputed[]>([])
   const [latestInsurance, setLatestInsurance] = useState<BusInsurance | null>(null)
+  const [pendingAccessRequests, setPendingAccessRequests] = useState(0)
 
   const loadDashboard = useCallback(async () => {
     if (!busId) return
@@ -130,6 +131,7 @@ export function BusDashboardPage() {
       breakExpRes,
       recentRes,
       insRes,
+      invitesRes,
     ] = await Promise.all([
       supabase
         .from('daily_sheets_computed')
@@ -193,6 +195,7 @@ export function BusDashboardPage() {
         .order('expiry_date', { ascending: false })
         .limit(1)
         .maybeSingle(),
+      supabase.rpc('get_pending_owner_access_request_counts'),
     ])
 
     setMonthSheets((monthRes.data ?? []) as DailySheetComputed[])
@@ -205,6 +208,10 @@ export function BusDashboardPage() {
     setMonthBreakExpenses((breakExpRes.data ?? []) as BusBreakExpense[])
     setRecentSheets((recentRes.data ?? []) as DailySheetComputed[])
     setLatestInsurance((insRes.data as BusInsurance | null) ?? null)
+    const pendingRow = ((invitesRes.data ?? []) as Array<{ bus_id: string; pending_count: number }>).find(
+      (r) => String(r.bus_id) === busId
+    )
+    setPendingAccessRequests(Number(pendingRow?.pending_count ?? 0))
     setLoading(false)
   }, [busId, selectedMonth])
 
@@ -332,6 +339,11 @@ export function BusDashboardPage() {
           >
             <Settings className="h-3.5 w-3.5" />
             <span>Bus & Team</span>
+            {pendingAccessRequests > 0 && (
+              <span className="ml-0.5 inline-flex items-center justify-center rounded-full bg-amber-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                {pendingAccessRequests}
+              </span>
+            )}
           </Link>
           <Link
             to={`/buses/${busId}/sheets/new`}
@@ -342,6 +354,25 @@ export function BusDashboardPage() {
           </Link>
         </div>
       </div>
+
+      {pendingAccessRequests > 0 && (
+        <WarningBanner tone="warning">
+          <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+            <span>
+              {pendingAccessRequests}{' '}
+              {pendingAccessRequests === 1
+                ? 'co-owner or manager access request is waiting for your acceptance.'
+                : 'co-owner or manager access requests are waiting for your acceptance.'}
+            </span>
+            <Link
+              to={`/buses/${busId}/settings`}
+              className="font-semibold underline hover:text-amber-950"
+            >
+              Review &amp; Accept in Bus &amp; Team
+            </Link>
+          </div>
+        </WarningBanner>
+      )}
 
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

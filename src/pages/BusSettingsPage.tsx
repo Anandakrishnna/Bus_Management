@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Download, FileSpreadsheet, Trash2, UserPlus, Users } from 'lucide-react'
+import { Check, Clock, Download, Eye, EyeOff, FileSpreadsheet, KeyRound, Trash2, UserPlus, Users, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
+import { useRealtimeRefresh } from '../lib/useRealtimeRefresh'
 import { formatINR, getCurrentMonthIST, getMonthDateBounds } from '../lib/format'
 import { downloadMonthlyExcelReport } from '../lib/monthlyExcelExport'
 import { downloadMonthlySheetsPdf } from '../lib/sheetPdfExport'
@@ -10,6 +11,7 @@ import type {
   BusBreakExpense,
   BusInsurance,
   BusMember,
+  BusMemberInvite,
   BusRole,
   BusTaxRecord,
   BusTyre,
@@ -39,10 +41,14 @@ export function BusSettingsPage() {
   const [busMsg, setBusMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
 
   const [members, setMembers] = useState<BusMember[]>([])
+  const [invites, setInvites] = useState<BusMemberInvite[]>([])
   const [loadingMembers, setLoadingMembers] = useState(true)
   const [inviteEmail, setInviteEmail] = useState('')
+  const [inviteCode, setInviteCode] = useState('')
+  const [showInviteCode, setShowInviteCode] = useState(false)
   const [inviteRole, setInviteRole] = useState<BusRole>('manager')
   const [inviting, setInviting] = useState(false)
+  const [reviewingInviteId, setReviewingInviteId] = useState<string | null>(null)
   const [memberMsg, setMemberMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(
     null
   )
@@ -73,9 +79,10 @@ export function BusSettingsPage() {
     if (!busId) return
     setLoadingMembers(true)
     try {
-      const [ownersRes, managersRes] = await Promise.all([
+      const [ownersRes, managersRes, invitesRes] = await Promise.all([
         supabase.from('bus_owners').select('owner_id, created_at').eq('bus_id', busId),
         supabase.from('bus_managers').select('manager_id, created_at').eq('bus_id', busId),
+        supabase.rpc('get_bus_member_invites', { p_bus_id: busId }),
       ])
 
       const ownerRows = ownersRes.data ?? []
@@ -123,6 +130,7 @@ export function BusSettingsPage() {
         }),
       ]
       setMembers(list)
+      setInvites((invitesRes.data ?? []) as BusMemberInvite[])
     } finally {
       setLoadingMembers(false)
     }
@@ -131,6 +139,8 @@ export function BusSettingsPage() {
   useEffect(() => {
     void loadMembers()
   }, [loadMembers])
+
+  useRealtimeRefresh(`bus-settings-members-${busId ?? 'none'}`, Boolean(busId), loadMembers)
 
   const handleUpdateBus = async (e: FormEvent) => {
     e.preventDefault()
@@ -171,25 +181,82 @@ export function BusSettingsPage() {
     e.preventDefault()
     if (!busId) return
     setMemberMsg(null)
+
+    const cleanEmail = inviteEmail.trim().toLowerCase()
+    const cleanCode = inviteCode.trim()
+    if (cleanCode.length < 4) {
+      setMemberMsg({
+        tone: 'error',
+        text: 'Invite password/code must be at least 4 characters.',
+      })
+      return
+    }
+
     setInviting(true)
     try {
-      const { error } = await supabase.rpc('add_bus_member', {
+      const { error } = await supabase.rpc('create_bus_member_invite', {
         p_bus_id: busId,
-        p_email: inviteEmail.trim(),
+        p_email: cleanEmail,
         p_role: inviteRole,
+        p_code: cleanCode,
       })
       if (error) {
         setMemberMsg({ tone: 'error', text: error.message })
         return
       }
       setInviteEmail('')
+      setInviteCode('')
       setMemberMsg({
         tone: 'success',
-        text: `Added ${inviteRole === 'owner' ? 'co-owner' : 'manager'} access.`,
+        text: `Invite created for ${cleanEmail} (${inviteRole === 'owner' ? 'Co-Owner' : 'Manager'}). Ask them to enter this same email and password/code in Join Bus — you will see their request below to accept.`,
       })
       await loadMembers()
     } finally {
       setInviting(false)
+    }
+  }
+
+  const handleReviewInvite = async (invite: BusMemberInvite, approve: boolean) => {
+    setMemberMsg(null)
+    setReviewingInviteId(invite.id)
+    try {
+      const { error } = await supabase.rpc('review_bus_member_request', {
+        p_invite_id: invite.id,
+        p_approve: approve,
+      })
+      if (error) {
+        setMemberMsg({ tone: 'error', text: error.message })
+        return
+      }
+      setMemberMsg({
+        tone: 'success',
+        text: approve
+          ? `Accepted ${invite.invited_email} as ${invite.role === 'owner' ? 'Co-Owner' : 'Manager'}.`
+          : `Declined access request from ${invite.invited_email}.`,
+      })
+      await loadMembers()
+      if (approve) {
+        await refreshMemberships()
+      }
+    } finally {
+      setReviewingInviteId(null)
+    }
+  }
+
+  const handleCancelInvite = async (invite: BusMemberInvite) => {
+    setMemberMsg(null)
+    setReviewingInviteId(invite.id)
+    try {
+      const { error } = await supabase.rpc('cancel_bus_member_invite', {
+        p_invite_id: invite.id,
+      })
+      if (error) {
+        setMemberMsg({ tone: 'error', text: error.message })
+        return
+      }
+      await loadMembers()
+    } finally {
+      setReviewingInviteId(null)
     }
   }
 
@@ -511,27 +578,49 @@ export function BusSettingsPage() {
           <h2 className="text-sm font-semibold text-slate-900">Co-Owners & Managers</h2>
         </div>
         <p className="text-xs text-slate-500">
-          The user must register an account first. Owners see full history & all modules; Managers
-          can only enter/edit current-month daily sheets.
+          Enter the member&apos;s email, role, and a shared invite password/code, then click Add
+          Member. When they enter that same email and password/code in their account, an approval
+          request arrives here for you to accept.
         </p>
 
         {memberMsg && <WarningBanner tone={memberMsg.tone}>{memberMsg.text}</WarningBanner>}
 
-        <form onSubmit={handleAddMember} className="flex flex-col sm:flex-row gap-2.5">
+        <form onSubmit={handleAddMember} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
           <input
             type="email"
             required
             value={inviteEmail}
             onChange={(e) => setInviteEmail(e.target.value)}
-            placeholder="Registered user email"
+            placeholder="Co-owner / manager email"
             aria-label="Member email"
-            className="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+            className="sm:col-span-4 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
           />
+          <div className="sm:col-span-3 relative">
+            <KeyRound className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type={showInviteCode ? 'text' : 'password'}
+              required
+              minLength={4}
+              value={inviteCode}
+              onChange={(e) => setInviteCode(e.target.value)}
+              placeholder="Invite password / code"
+              aria-label="Invite password or code"
+              className="w-full rounded-md border border-slate-300 pl-8 pr-9 py-2 text-sm focus:border-slate-900 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setShowInviteCode((v) => !v)}
+              aria-label={showInviteCode ? 'Hide invite password' : 'Show invite password'}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+            >
+              {showInviteCode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+            </button>
+          </div>
           <select
             value={inviteRole}
             onChange={(e) => setInviteRole(e.target.value as BusRole)}
             aria-label="Member role"
-            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+            className="sm:col-span-3 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
           >
             <option value="manager">Manager (current month sheets only)</option>
             <option value="owner">Co-Owner (full access)</option>
@@ -539,12 +628,116 @@ export function BusSettingsPage() {
           <button
             type="submit"
             disabled={inviting}
-            className="inline-flex items-center justify-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+            className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 rounded-md bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
           >
             <UserPlus className="h-3.5 w-3.5" />
-            <span>{inviting ? 'Adding…' : 'Add Member'}</span>
+            <span>{inviting ? 'Saving…' : 'Add Member'}</span>
           </button>
         </form>
+
+        {/* Pending approval requests submitted by invitees */}
+        {invites.some((inv) => inv.status === 'requested') && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50/70 divide-y divide-amber-200/80">
+            <div className="px-3.5 py-2 flex items-center justify-between">
+              <p className="text-xs font-semibold text-amber-900 flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 text-amber-700" />
+                <span>Access Requests Waiting for Acceptance</span>
+              </p>
+              <span className="text-[11px] font-medium text-amber-800">
+                {invites.filter((inv) => inv.status === 'requested').length} pending
+              </span>
+            </div>
+            {invites
+              .filter((inv) => inv.status === 'requested')
+              .map((inv) => {
+                const busy = reviewingInviteId === inv.id
+                return (
+                  <div
+                    key={inv.id}
+                    className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-sm"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-slate-900 truncate">
+                        {inv.requester_name
+                          ? `${inv.requester_name} (${inv.invited_email})`
+                          : inv.invited_email}
+                      </p>
+                      <p className="text-[11px] text-amber-900/90">
+                        Verified email &amp; code • Requesting{' '}
+                        <span className="font-semibold uppercase">
+                          {inv.role === 'owner' ? 'Co-Owner' : 'Manager'}
+                        </span>{' '}
+                        access
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {inv.can_review ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleReviewInvite(inv, true)}
+                            className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            <span>Accept</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleReviewInvite(inv, false)}
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                            <span>Decline</span>
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-xs text-amber-800">Main owner must accept</span>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+          </div>
+        )}
+
+        {/* Pending invites awaiting code entry */}
+        {invites.some((inv) => inv.status === 'invited') && (
+          <div className="rounded-lg border border-slate-200 bg-slate-50/60 divide-y divide-slate-200">
+            <div className="px-3.5 py-2">
+              <p className="text-xs font-semibold text-slate-700">
+                Invited Members (Waiting for Email &amp; Password/Code Entry)
+              </p>
+            </div>
+            {invites
+              .filter((inv) => inv.status === 'invited')
+              .map((inv) => {
+                const busy = reviewingInviteId === inv.id
+                return (
+                  <div
+                    key={inv.id}
+                    className="px-3.5 py-2 flex items-center justify-between gap-3 text-sm"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-slate-800 truncate">{inv.invited_email}</p>
+                      <p className="text-[11px] uppercase tracking-wider text-slate-500">
+                        {inv.role === 'owner' ? 'Co-Owner' : 'Manager'} invite • Waiting for user
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleCancelInvite(inv)}
+                      className="text-xs font-medium text-slate-500 hover:text-red-700 disabled:opacity-50 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )
+              })}
+          </div>
+        )}
 
         {loadingMembers ? (
           <div className="h-16 bg-slate-50 rounded animate-pulse" />

@@ -31,6 +31,34 @@ export interface BusMember {
   created_at: string
 }
 
+export type BusInviteStatus = 'invited' | 'requested' | 'approved' | 'rejected' | 'cancelled'
+
+export interface BusMemberInvite {
+  id: string
+  bus_id: string
+  invited_email: string
+  role: BusRole
+  status: BusInviteStatus
+  invited_by: string
+  requested_by: string | null
+  requester_name: string | null
+  requested_at: string | null
+  reviewed_at: string | null
+  created_at: string
+  can_review: boolean
+}
+
+export interface MyBusAccessRequest {
+  id: string
+  bus_id: string
+  registration_number: string
+  bus_name: string | null
+  role: BusRole
+  status: BusInviteStatus
+  requested_at: string | null
+  reviewed_at: string | null
+}
+
 export interface DailySheetCustomField {
   id?: string
   sheet_id?: string

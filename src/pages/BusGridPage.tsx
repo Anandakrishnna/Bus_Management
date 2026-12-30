@@ -1,17 +1,24 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
   Bus as BusIcon,
   CalendarClock,
+  Clock,
+  Eye,
+  EyeOff,
   FileSpreadsheet,
+  KeyRound,
   Plus,
   Settings,
   ShieldAlert,
+  UserCheck,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { logAppError } from '../lib/errorLogger'
 import { supabase } from '../lib/supabase'
+import { useRealtimeRefresh } from '../lib/useRealtimeRefresh'
+import type { MyBusAccessRequest } from '../types/database'
 import {
   daysBetween,
   formatDisplayDate,
@@ -51,6 +58,50 @@ export function BusGridPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [summaryError, setSummaryError] = useState<string | null>(null)
   const [summaries, setSummaries] = useState<Record<string, BusCardSummary>>({})
+
+  const [showJoin, setShowJoin] = useState(false)
+  const [joinEmail, setJoinEmail] = useState(user?.email ?? '')
+  const [joinCode, setJoinCode] = useState('')
+  const [showJoinCode, setShowJoinCode] = useState(false)
+  const [joining, setJoining] = useState(false)
+  const [joinMsg, setJoinMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
+  const [myRequests, setMyRequests] = useState<MyBusAccessRequest[]>([])
+  const [pendingApprovalCounts, setPendingApprovalCounts] = useState<Record<string, number>>({})
+
+  useEffect(() => {
+    if (user?.email && !joinEmail) {
+      setJoinEmail(user.email)
+    }
+  }, [user?.email, joinEmail])
+
+  const loadInviteActivity = useCallback(async () => {
+    if (!user) return
+    const [reqRes, ownerCountRes] = await Promise.all([
+      supabase.rpc('get_my_bus_access_requests'),
+      supabase.rpc('get_pending_owner_access_request_counts'),
+    ])
+    if (!reqRes.error) {
+      setMyRequests((reqRes.data ?? []) as MyBusAccessRequest[])
+    }
+    if (!ownerCountRes.error) {
+      const counts: Record<string, number> = {}
+      for (const row of (ownerCountRes.data ?? []) as Array<{ bus_id: string; pending_count: number }>) {
+        counts[String(row.bus_id)] = Number(row.pending_count) || 0
+      }
+      setPendingApprovalCounts(counts)
+    }
+  }, [user])
+
+  useEffect(() => {
+    void loadInviteActivity()
+  }, [loadInviteActivity])
+
+  const handleRealtimeInviteSync = useCallback(() => {
+    void loadInviteActivity()
+    void refreshMemberships()
+  }, [loadInviteActivity, refreshMemberships])
+
+  useRealtimeRefresh('bus-grid-invites', Boolean(user), handleRealtimeInviteSync)
 
   const displayName =
     (user?.user_metadata?.full_name as string | undefined)?.trim() ||
@@ -211,6 +262,54 @@ export function BusGridPage() {
     }
   }
 
+  const handleJoinBus = async (e: FormEvent) => {
+    e.preventDefault()
+    setJoinMsg(null)
+    const cleanEmail = joinEmail.trim().toLowerCase()
+    const cleanCode = joinCode.trim()
+    if (!cleanEmail || !cleanCode) {
+      setJoinMsg({ tone: 'error', text: 'Please enter both your email and the invite password/code.' })
+      return
+    }
+    setJoining(true)
+    try {
+      const { data, error } = await supabase.rpc('request_bus_member_access', {
+        p_email: cleanEmail,
+        p_code: cleanCode,
+      })
+      if (error) {
+        setJoinMsg({ tone: 'error', text: error.message })
+        void logAppError({
+          module: 'join_bus_invite',
+          errorMessage: error.message,
+          submittedInput: { email: cleanEmail },
+        })
+        return
+      }
+      const matched = (data ?? []) as Array<{
+        registration_number: string
+        role: string
+      }>
+      const label =
+        matched.length > 0
+          ? matched
+              .map(
+                (m) =>
+                  `${m.registration_number} (${m.role === 'owner' ? 'Co-Owner' : 'Manager'})`
+              )
+              .join(', ')
+          : 'the bus'
+      setJoinCode('')
+      setJoinMsg({
+        tone: 'success',
+        text: `Access request sent for ${label}. Wait for the main owner to accept it — your bus will appear automatically once approved.`,
+      })
+      await loadInviteActivity()
+    } finally {
+      setJoining(false)
+    }
+  }
+
   const hasOwnedBus = buses.some((b) => b.role === 'owner')
 
   return (
@@ -238,7 +337,21 @@ export function BusGridPage() {
           )}
           <button
             type="button"
-            onClick={() => setShowCreate((v) => !v)}
+            onClick={() => {
+              setShowJoin((v) => !v)
+              setShowCreate(false)
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd6d1] bg-white px-3.5 py-2 text-xs font-medium text-[#0d2621] hover:bg-[#ebf1ee] transition-colors cursor-pointer"
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            <span>Join Bus</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowCreate((v) => !v)
+              setShowJoin(false)
+            }}
             className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0d2621] px-4 py-2 text-xs font-semibold text-white hover:bg-[#163830] shadow-xs transition-colors cursor-pointer"
           >
             <Plus className="h-4 w-4" />
@@ -248,6 +361,113 @@ export function BusGridPage() {
       </div>
 
       {summaryError && <WarningBanner tone="error">{summaryError}</WarningBanner>}
+
+      {showJoin && (
+        <form
+          onSubmit={handleJoinBus}
+          className="bg-white border border-[#e2e9e6] rounded-xl shadow-xs p-5 space-y-4"
+        >
+          <div>
+            <h2 className="text-sm font-bold text-[#0d2621]">Join a Bus with Invite Password</h2>
+            <p className="text-xs text-[#60746d] mt-0.5">
+              Enter the same email and invite password/code shared by the main owner. Your request
+              will go to the owner, and you&apos;ll get access as soon as they accept.
+            </p>
+          </div>
+          {joinMsg && <WarningBanner tone={joinMsg.tone}>{joinMsg.text}</WarningBanner>}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div className="sm:col-span-5">
+              <label htmlFor="join-email" className="block text-xs font-medium text-slate-700 mb-1">
+                Invited Email *
+              </label>
+              <input
+                id="join-email"
+                type="email"
+                required
+                value={joinEmail}
+                onChange={(e) => setJoinEmail(e.target.value)}
+                placeholder="your.email@example.com"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+            <div className="sm:col-span-5">
+              <label htmlFor="join-code" className="block text-xs font-medium text-slate-700 mb-1">
+                Invite Password / Code *
+              </label>
+              <div className="relative">
+                <input
+                  id="join-code"
+                  type={showJoinCode ? 'text' : 'password'}
+                  required
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value)}
+                  placeholder="Enter password or code from owner"
+                  className="w-full rounded-lg border border-slate-300 px-3 pr-9 py-2 text-sm focus:border-slate-900 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowJoinCode((v) => !v)}
+                  aria-label={showJoinCode ? 'Hide invite password' : 'Show invite password'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  {showJoinCode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+            <div className="sm:col-span-2 flex items-end">
+              <button
+                type="submit"
+                disabled={joining}
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0d2621] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#163830] disabled:opacity-50 cursor-pointer"
+              >
+                <UserCheck className="h-3.5 w-3.5" />
+                <span>{joining ? 'Sending…' : 'Request Access'}</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {myRequests.length > 0 && (
+        <div className="space-y-2">
+          {myRequests.map((req) => (
+            <div
+              key={req.id}
+              className={`rounded-xl border px-4 py-3 flex items-center justify-between gap-3 text-xs ${
+                req.status === 'requested'
+                  ? 'bg-[#fef9e7] border-[#f5da88] text-[#7c5308]'
+                  : 'bg-[#fef2f2] border-[#fecaca] text-[#991b1b]'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Clock className="h-4 w-4 shrink-0" />
+                <p className="font-medium">
+                  {req.status === 'requested' ? (
+                    <>
+                      Pending approval for{' '}
+                      <span className="font-bold">{req.registration_number}</span>
+                      {req.bus_name ? ` (${req.bus_name})` : ''} as{' '}
+                      <span className="font-bold uppercase">
+                        {req.role === 'owner' ? 'Co-Owner' : 'Manager'}
+                      </span>{' '}
+                      — waiting for the main owner to accept your request.
+                    </>
+                  ) : (
+                    <>
+                      Your access request for{' '}
+                      <span className="font-bold">{req.registration_number}</span> was declined by
+                      the owner.
+                    </>
+                  )}
+                </p>
+              </div>
+              <span className="shrink-0 uppercase tracking-wider font-semibold text-[10px]">
+                {req.status === 'requested' ? 'Pending Owner' : 'Declined'}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {showCreate && (
         <form
@@ -416,16 +636,26 @@ export function BusGridPage() {
         <EmptyState
           icon={<BusIcon className="h-6 w-6" />}
           title="No buses linked yet"
-          description="Add your first bus as an owner, or ask an existing bus owner to attach your registered email as a co-owner or manager."
+          description="Add your first bus as an owner, or click Join Bus and enter the email and invite password/code given by the main owner to request access."
           action={
-            <button
-              type="button"
-              onClick={() => setShowCreate(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0d2621] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#163830] cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Add your first bus</span>
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowJoin(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd6d1] bg-white px-3.5 py-2 text-xs font-semibold text-[#0d2621] hover:bg-[#ebf1ee] cursor-pointer"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                <span>Join Bus with Code</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCreate(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0d2621] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#163830] cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add your first bus</span>
+              </button>
+            </div>
           }
         />
       ) : (
@@ -500,8 +730,27 @@ export function BusGridPage() {
                   )}
 
                   {bus.role === 'owner' &&
-                    (summary?.insuranceAlert || (brakeDiff !== null && brakeDiff <= 30)) && (
+                    ((pendingApprovalCounts[bus.id] ?? 0) > 0 ||
+                      summary?.insuranceAlert ||
+                      (brakeDiff !== null && brakeDiff <= 30)) && (
                       <div className="space-y-1.5">
+                        {(pendingApprovalCounts[bus.id] ?? 0) > 0 && (
+                          <Link
+                            to={`/buses/${bus.id}/settings`}
+                            className="flex items-center justify-between gap-2 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border bg-[#fef9e7] border-[#f5da88] text-[#9f6d0d] hover:bg-[#fef3c7] transition-colors"
+                          >
+                            <span className="flex items-center gap-1.5">
+                              <Clock className="h-3.5 w-3.5 shrink-0" />
+                              <span>
+                                {pendingApprovalCounts[bus.id]}{' '}
+                                {pendingApprovalCounts[bus.id] === 1
+                                  ? 'member request waiting to accept'
+                                  : 'member requests waiting to accept'}
+                              </span>
+                            </span>
+                            <span className="underline shrink-0">Review</span>
+                          </Link>
+                        )}
                         {summary?.insuranceAlert && (
                           <div
                             className={`flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1.5 rounded-lg border ${
