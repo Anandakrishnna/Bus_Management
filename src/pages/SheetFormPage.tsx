@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -7,7 +8,7 @@ import {
   type KeyboardEvent,
 } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Download, Plus, Trash2 } from 'lucide-react'
+import { Download, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
 import { downloadSingleSheetPdf } from '../lib/sheetPdfExport'
@@ -30,7 +31,7 @@ import {
   isDateInCurrentISTMonth,
 } from '../lib/format'
 import type { DailySheet, DailySheetCustomField } from '../types/database'
-import { WarningBanner } from '../components/ui'
+import { ConfirmModal, WarningBanner } from '../components/ui'
 
 interface CustomRow {
   localId: string
@@ -63,6 +64,7 @@ export function SheetFormPage() {
   const { buses, getBusRole } = useAuth()
   const bus = buses.find((b) => b.id === busId)
   const role = getBusRole(busId)
+  const isOwner = role === 'owner'
   const isManager = role === 'manager'
 
   const currentMonthBounds = useMemo(
@@ -84,6 +86,9 @@ export function SheetFormPage() {
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [isEditing, setIsEditing] = useState(!sheetId)
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [exportingPdf, setExportingPdf] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [duplicateSheetId, setDuplicateSheetId] = useState<string | null>(null)
@@ -113,10 +118,8 @@ export function SheetFormPage() {
 
   const inputRefs = useRef<Partial<Record<NumericFieldKey, HTMLInputElement | null>>>({})
 
-  useEffect(() => {
-    let cancelled = false
-
-    async function loadInitial() {
+  const loadSheetData = useCallback(
+    async (isCancelled?: () => boolean) => {
       if (!busId) return
       setLoading(true)
       setErrorMsg(null)
@@ -138,7 +141,7 @@ export function SheetFormPage() {
               .order('created_at', { ascending: true }),
           ])
 
-          if (cancelled) return
+          if (isCancelled?.()) return
 
           if (sheetRes.error || !sheetRes.data) {
             setErrorMsg(sheetRes.error?.message ?? 'Daily sheet not found.')
@@ -182,7 +185,7 @@ export function SheetFormPage() {
             .limit(1)
             .maybeSingle()
 
-          if (cancelled) return
+          if (isCancelled?.()) return
           if (latest) {
             setDriverName(latest.driver_name ?? '')
             setConductorName(latest.conductor_name ?? '')
@@ -190,15 +193,20 @@ export function SheetFormPage() {
           }
         }
       } finally {
-        if (!cancelled) setLoading(false)
+        if (!isCancelled?.()) setLoading(false)
       }
-    }
+    },
+    [busId, sheetId]
+  )
 
-    void loadInitial()
+  useEffect(() => {
+    let cancelled = false
+    setIsEditing(!sheetId)
+    void loadSheetData(() => cancelled)
     return () => {
       cancelled = true
     }
-  }, [busId, sheetId])
+  }, [loadSheetData, sheetId])
 
   const parsedAmounts = useMemo(
     () => ({
@@ -314,6 +322,7 @@ export function SheetFormPage() {
       })
 
       setSavedToast(`Saved sheet for ${formatDisplayDate(sheetDate)}.`)
+      setIsEditing(false)
       if (!isEdit) {
         navigate(`/buses/${busId}/sheets/${savedId}`, { replace: true })
       }
@@ -346,6 +355,33 @@ export function SheetFormPage() {
     } finally {
       setSaving(false)
     }
+  }
+
+  const handleDeleteSheet = async () => {
+    if (!busId || !sheetId) return
+    setDeleting(true)
+    setErrorMsg(null)
+    try {
+      const { error } = await supabase
+        .from('daily_sheets')
+        .delete()
+        .eq('id', sheetId)
+        .eq('bus_id', busId)
+      if (error) {
+        setErrorMsg(error.message)
+        setDeleteModalOpen(false)
+        return
+      }
+      navigate(`/buses/${busId}/sheets`, { replace: true })
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const handleCancelEdit = async () => {
+    setSavedToast(null)
+    await loadSheetData()
+    setIsEditing(false)
   }
 
   const handleExportPdf = async () => {
@@ -396,7 +432,7 @@ export function SheetFormPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
-              {isEdit ? 'Edit Daily Sheet' : 'New Daily Sheet'}
+              {!isEdit ? 'New Daily Sheet' : isEditing ? 'Edit Daily Sheet' : 'Saved Daily Sheet'}
             </h1>
             {bus && (
               <span className="text-xs font-semibold px-2.5 py-0.5 rounded bg-slate-900 text-white">
@@ -427,7 +463,42 @@ export function SheetFormPage() {
         </div>
       </div>
 
-      {savedToast && <WarningBanner tone="success">{savedToast}</WarningBanner>}
+      {savedToast && (
+        <WarningBanner
+          tone="success"
+          action={
+            isEdit ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {!isEditing && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSavedToast(null)
+                      setIsEditing(true)
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 cursor-pointer"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    <span>Edit</span>
+                  </button>
+                )}
+                {isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteModalOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    <span>Delete</span>
+                  </button>
+                )}
+              </div>
+            ) : undefined
+          }
+        >
+          {savedToast}
+        </WarningBanner>
+      )}
 
       {errorMsg && (
         <WarningBanner
@@ -449,6 +520,7 @@ export function SheetFormPage() {
       )}
 
       {/* Header: Read-only Bus + Date + Crew */}
+      <fieldset disabled={!isEditing} className="space-y-5 disabled:opacity-95">
       <div className="bg-white border border-slate-200 rounded-lg p-4 sm:p-5 space-y-4">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
           Sheet Header
@@ -679,6 +751,7 @@ export function SheetFormPage() {
           </div>
         )}
       </div>
+      </fieldset>
 
       {/* Non-blocking Warnings */}
       {warnings.length > 0 && (
@@ -718,14 +791,83 @@ export function SheetFormPage() {
           </div>
         </div>
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-md bg-slate-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
-        >
-          {saving ? 'Saving…' : isEdit ? 'Update Sheet' : 'Save Sheet'}
-        </button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {!isEdit ? (
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-md bg-slate-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+            >
+              {saving ? 'Saving…' : 'Save Sheet'}
+            </button>
+          ) : isEditing ? (
+            <>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleCancelEdit}
+                className="rounded-md border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              {isOwner && (
+                <button
+                  type="button"
+                  disabled={saving || deleting}
+                  onClick={() => setDeleteModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-white px-3.5 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 cursor-pointer"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>Delete</span>
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-md bg-slate-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+              >
+                {saving ? 'Saving…' : 'Save Changes'}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setSavedToast(null)
+                  setIsEditing(true)
+                }}
+                className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 cursor-pointer"
+              >
+                <Pencil className="h-4 w-4" />
+                <span>Edit</span>
+              </button>
+              {isOwner && (
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => setDeleteModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-white px-4 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 cursor-pointer"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>Delete</span>
+                </button>
+              )}
+            </>
+          )}
+        </div>
       </div>
+
+      <ConfirmModal
+        open={deleteModalOpen}
+        title={`Delete sheet for ${formatDisplayDate(sheetDate)}?`}
+        description="This permanently removes the daily sheet and its extra line items."
+        confirmLabel="Delete sheet"
+        destructive
+        busy={deleting}
+        onConfirm={handleDeleteSheet}
+        onCancel={() => setDeleteModalOpen(false)}
+      />
     </form>
   )
 }

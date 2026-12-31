@@ -343,7 +343,72 @@ export function SheetsListPage() {
             )}
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+          {/* Mobile card list so Edit and Delete are always directly visible without scrolling */}
+          <div className="sm:hidden space-y-2.5">
+            {sheets.map((s) => {
+              const hasStandWarn = Number(s.stand_fee) !== 55
+              const hasNegWarn = Number(s.balance) < 0
+              const crewLabel =
+                [s.driver_name, s.conductor_name, s.cleaner_name].filter(Boolean).join(' · ') ||
+                '—'
+              return (
+                <div
+                  key={`mobile-${s.id}`}
+                  className="bg-white border border-slate-200 rounded-lg p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <Link
+                        to={`/buses/${busId}/sheets/${s.id}`}
+                        className="font-semibold text-sm text-slate-900 inline-flex items-center gap-1.5"
+                      >
+                        <span>{formatDisplayDate(s.sheet_date)}</span>
+                        {(hasStandWarn || hasNegWarn) && (
+                          <AlertTriangle
+                            className="h-3.5 w-3.5 text-amber-600"
+                            aria-label="Has non-blocking warning"
+                          />
+                        )}
+                      </Link>
+                      <p className="text-xs text-slate-500 truncate mt-0.5">{crewLabel}</p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p
+                        className={`text-sm font-bold tabular-nums ${
+                          Number(s.balance) < 0 ? 'text-red-700' : 'text-emerald-700'
+                        }`}
+                      >
+                        {formatINR(Number(s.balance))}
+                      </p>
+                      <p className="text-[11px] text-slate-500 tabular-nums">
+                        Coll. {formatINR(Number(s.collection))}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                    <Link
+                      to={`/buses/${busId}/sheets/${s.id}`}
+                      className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                    >
+                      Edit
+                    </Link>
+                    {isOwner && (
+                      <button
+                        type="button"
+                        onClick={() => setSheetToDelete(s)}
+                        className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Delete</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="hidden sm:block bg-white border border-slate-200 rounded-lg overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
