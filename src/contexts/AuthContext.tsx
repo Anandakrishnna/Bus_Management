@@ -139,13 +139,73 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [syncAuth])
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    })
-    return { error: error ? error.message : null }
+  const tryAutoSubmitInviteRequest = useCallback(async (email: string, code: string) => {
+    const cleanEmail = email.trim().toLowerCase()
+    const cleanCode = code.trim()
+    if (!cleanEmail || !cleanCode || typeof supabase.rpc !== 'function') return
+    try {
+      await supabase.rpc('request_bus_member_access', {
+        p_email: cleanEmail,
+        p_code: cleanCode,
+      })
+    } catch {
+      // Ignore when normal login password is not a pending invite code
+    }
   }, [])
+
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      const cleanEmail = email.trim()
+      const { error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
+      })
+
+      if (!error) {
+        await tryAutoSubmitInviteRequest(cleanEmail, password)
+        return { error: null }
+      }
+
+      if (typeof supabase.functions?.invoke === 'function') {
+        try {
+          const { data: inviteData, error: fnErr } = await supabase.functions.invoke<{
+            ok?: boolean
+            action?: string
+            token_hash?: string
+            error?: string
+          }>('invite-signin', {
+            body: {
+              email: cleanEmail.toLowerCase(),
+              password: password.trim(),
+            },
+          })
+
+          if (!fnErr && inviteData) {
+            if (inviteData.action === 'existing_account' && inviteData.error) {
+              return { error: inviteData.error }
+            }
+
+            if (inviteData.ok && inviteData.token_hash) {
+              const { error: otpErr } = await supabase.auth.verifyOtp({
+                token_hash: inviteData.token_hash,
+                type: 'magiclink',
+              })
+              if (otpErr) {
+                return { error: otpErr.message }
+              }
+              await tryAutoSubmitInviteRequest(cleanEmail, password)
+              return { error: null }
+            }
+          }
+        } catch {
+          // Fall through to primary signIn error message
+        }
+      }
+
+      return { error: error.message }
+    },
+    [tryAutoSubmitInviteRequest]
+  )
 
   const signUp = useCallback(async (email: string, password: string, fullName?: string) => {
     const { data, error } = await supabase.auth.signUp({

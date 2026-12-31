@@ -208,7 +208,7 @@ export function BusSettingsPage() {
       setInviteCode('')
       setMemberMsg({
         tone: 'success',
-        text: `Invite created for ${cleanEmail} (${inviteRole === 'owner' ? 'Co-Owner' : 'Manager'}). Ask them to enter this same email and password/code in Join Bus — you will see their request below to accept.`,
+        text: `Invite created for ${cleanEmail} (${inviteRole === 'owner' ? 'Co-Owner' : 'Manager'}). They can sign in directly with this email and password/code (or use Join Bus) — their request will appear below for you to accept.`,
       })
       await loadMembers()
     } finally {

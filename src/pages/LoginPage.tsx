@@ -269,6 +269,13 @@ export function LoginPage() {
                       ? 'Verify OTP & activate account'
                       : 'Send reset link'}
             </button>
+
+            {mode === 'signin' && (
+              <p className="text-[11px] leading-relaxed text-[#60746d] text-center">
+                Invited as a Co-Owner or Manager? Sign in here with the invited email and
+                password/code set by the owner to send your approval request.
+              </p>
+            )}
           </form>
 
           {mode === 'verify-otp' && (
