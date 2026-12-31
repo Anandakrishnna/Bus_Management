@@ -625,8 +625,8 @@ export function SheetFormPage() {
 
       {/* Custom Fields ("Add extra") */}
       <div className="bg-white border border-slate-200 rounded-lg p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex items-start sm:items-center justify-between gap-3">
+          <div className="min-w-0">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Extra Line Items (Optional)
             </h2>
@@ -637,7 +637,7 @@ export function SheetFormPage() {
           <button
             type="button"
             onClick={addCustomRow}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Add item</span>
@@ -647,14 +647,14 @@ export function SheetFormPage() {
         {customRows.length > 0 && (
           <div className="space-y-2 pt-1">
             {customRows.map((row, idx) => (
-              <div key={row.localId} className="flex items-center gap-2">
+              <div key={row.localId} className="flex items-center gap-2 min-w-0">
                 <input
                   type="text"
                   value={row.label}
                   onChange={(e) => updateCustomRow(row.localId, 'label', e.target.value)}
                   placeholder={`Item ${idx + 1} label (e.g. Toll)`}
                   aria-label={`Extra item ${idx + 1} label`}
-                  className="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+                  className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
                 />
                 <input
                   type="number"
@@ -664,13 +664,13 @@ export function SheetFormPage() {
                   onChange={(e) => updateCustomRow(row.localId, 'amount', e.target.value)}
                   placeholder="0"
                   aria-label={`Extra item ${idx + 1} amount`}
-                  className="w-28 sm:w-36 rounded-md border border-slate-300 px-3 py-2 text-right text-sm tabular-nums focus:border-slate-900 focus:outline-none"
+                  className="w-24 sm:w-36 shrink-0 rounded-md border border-slate-300 px-2.5 sm:px-3 py-2 text-right text-sm tabular-nums focus:border-slate-900 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => removeCustomRow(row.localId)}
                   aria-label={`Remove extra item ${idx + 1}`}
-                  className="p-2 text-slate-400 hover:text-red-600 cursor-pointer"
+                  className="shrink-0 rounded-md p-2 text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
